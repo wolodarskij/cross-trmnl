@@ -28,6 +28,12 @@
 //    erase, arrows/Home/End/PageUp/PageDown navigate, Ctrl+S saves, Escape
 //    exits (with the same dirty prompt).
 //
+// Opened from the Tasks screen (startLine + saveOnBack) the editor is a
+// continuation of that screen rather than a separate tool: the caret starts on
+// the task that was selected, Back saves and returns without the discard
+// prompt, and every exit reports the caret line (LineResult) so the list can
+// select the same task again.
+//
 // Saving is crash-safe in the ProgressFile::writeAtomic shape: write
 // `<path>.tmp`, flush, close, remove + rename, and drop the temp on any failure
 // so a half-written file is never left behind. After a successful save the
@@ -41,8 +47,15 @@
 // activities during the sleep transition.
 class TextEditorActivity final : public Activity {
  public:
-  explicit TextEditorActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string filePath)
-      : Activity("TextEditor", renderer, mappedInput), filePath(std::move(filePath)) {}
+  // startLine: 0-based line the caret opens on (clamped to the document).
+  // saveOnBack: Back writes the changes and leaves instead of asking whether
+  // to discard them; the prompt still appears if that save fails.
+  explicit TextEditorActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string filePath,
+                              size_t startLine = 0, bool saveOnBack = false)
+      : Activity("TextEditor", renderer, mappedInput),
+        filePath(std::move(filePath)),
+        startLine(startLine),
+        saveOnBack(saveOnBack) {}
 
   void onEnter() override;
   void onExit() override;
@@ -70,6 +83,8 @@ class TextEditorActivity final : public Activity {
 
   std::string filePath;
   std::string fileName;  // basename, for the header
+  const size_t startLine;
+  const bool saveOnBack;
   std::vector<std::string> lines;
   size_t caretLine = 0;
   size_t caretCol = 0;  // byte offset within lines[caretLine]
@@ -133,6 +148,8 @@ class TextEditorActivity final : public Activity {
   void openLineEditor();
   void openOptionsPopup();
   void requestExit();
+  // finish(), reporting the caret line to the caller as a LineResult.
+  void finishAtCaret();
   // True when typing goes straight into the document (a BLE keyboard is
   // connected), so Confirm saves instead of opening the line editor.
   bool typesDirectly() const;

@@ -55,6 +55,7 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["showBootScreen"] = showBootScreen;
   doc["dashboardScreenId"] = dashboardScreenId;
   doc["taskListId"] = taskListId;
+  doc["taskSleepListId"] = taskSleepListId;
 }
 
 bool CrossPointState::fromJson(JsonVariantConst doc) {
@@ -95,5 +96,8 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   // const char* read, never `| std::string(...)`: see the note in PersistableStore.h.
   dashboardScreenId = doc["dashboardScreenId"] | "";
   taskListId = doc["taskListId"] | "";
+  // Before the sleep list was its own choice it was simply the last list
+  // opened; adopt that once so an upgrade keeps showing the same list.
+  taskSleepListId = doc["taskSleepListId"].isNull() ? taskListId : std::string(doc["taskSleepListId"] | "");
   return true;
 }

@@ -29,6 +29,15 @@ std::string listPath(const std::string& listId);
 // Text editor. True when the file exists afterwards; an existing list is left
 // untouched.
 bool createList(const std::string& listId);
+
+// The list the Tasks sleep screen shows: the one chosen with "Show on sleep
+// screen" while it is still on the card, otherwise the first list (empty when
+// there are none). The list picker marks the same answer, so what it shows is
+// what the sleep screen draws. One FAT lookup when the chosen list exists; a
+// scan of /tasks otherwise.
+std::string sleepListId();
+// Same rule against lists the caller has already scanned.
+std::string sleepListId(const std::vector<std::string>& lists);
 }  // namespace tasks
 
 // A Markdown checklist on the SD card.

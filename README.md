@@ -207,16 +207,22 @@ headers. Anything the parser does not recognise as a task is left alone, so a
 list can hold notes and prose as well.
 
 Home → **Tasks** → pick a list. **Confirm** cycles the selected task through
-open → in progress → done; **long-Confirm** (or a touch long-press) opens
-options: hide/show completed tasks, and export the pages. Nothing else is
-edited here — the task text itself is written in the **Text editor** above,
-which opens the very same files.
+open → in progress → done. **Hold Confirm** (or long-press the task) to change
+its text: the **Text editor** opens on that very line, and **Back** saves and
+drops you back on the same task in the list.
+
+In the list picker, **hold Confirm** on a list (or long-press it) for its
+options: open it, edit it in the Text editor, **Show on sleep screen**,
+hide/show completed tasks, and export the pages.
 
 Leaving a list saves it and re-renders it to `/tasks/<name>-1.bmp`, `-2.bmp`, …
 — ordinary full-screen BMPs you can open in the file browser or copy off the
-card. Set Settings → Display → **Sleep Screen** → *Tasks* and the first page
-becomes the screensaver, refreshed on the way into sleep whenever the list has
-actually changed. **Task Font Family** and **Task Font Size**, in the same
+card. The list chosen with **Show on sleep screen** is marked *Sleep screen* in
+the picker (until you choose one, that is the first list); with Settings →
+Display → **Sleep Screen** → *Tasks* its first page becomes the screensaver,
+refreshed on the way into sleep whenever the list has actually changed.
+Choosing a list while the sleep screen is set to something else offers to
+switch it to *Tasks*. **Task Font Family** and **Task Font Size**, in the same
 Display section, set how the pages are typeset; they are independent of the
 reader's font, so a list can be rendered large enough to read from across the
 room. Completed tasks render struck through and in-progress ones bold.

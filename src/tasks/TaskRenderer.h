@@ -48,4 +48,9 @@ bool needsRender(const TaskFile& file, const std::string& listId, int fontId, bo
 // stale page 3 never outlives the list.
 size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::string& listId, int fontId, bool hideDone);
 
+// needsRender() + renderToBmps() for a screen that is on display: the
+// framebuffer is stored around the render and put back afterwards. False only
+// when a render was needed and wrote nothing.
+bool refreshPages(GfxRenderer& renderer, const TaskFile& file, const std::string& listId, bool hideDone);
+
 }  // namespace taskrender

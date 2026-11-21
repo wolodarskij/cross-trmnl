@@ -246,4 +246,16 @@ size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::stri
   return totalPages;
 }
 
+bool refreshPages(GfxRenderer& renderer, const TaskFile& file, const std::string& listId, const bool hideDone) {
+  const int fontId = resolveFontId(renderer);
+  if (!needsRender(file, listId, fontId, hideDone)) return true;
+
+  // Rendering owns the framebuffer for the duration — it is the only one there
+  // is — so put the screen back afterwards.
+  const bool stored = renderer.storeBwBuffer();
+  const size_t pages = renderToBmps(renderer, file, listId, fontId, hideDone);
+  if (stored) renderer.restoreBwBuffer();
+  return pages > 0;
+}
+
 }  // namespace taskrender

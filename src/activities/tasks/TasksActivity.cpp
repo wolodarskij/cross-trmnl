@@ -20,7 +20,8 @@ namespace fui = freeink::ui;
 
 namespace {
 
-constexpr unsigned long kOptionsHoldMs = 700;
+// Same hold as the editor's own long-Confirm.
+constexpr unsigned long kEditHoldMs = 700;
 
 fui::BitmapRef stateIcon(const TaskState state) {
   switch (state) {
@@ -120,7 +121,6 @@ void TasksActivity::rebuildRows() {
 
 void TasksActivity::activateIndex(const int index) {
   if (index < 0 || index >= static_cast<int>(rowLines_.size())) return;
-  if (optionPopup.isActive()) return;
 
   const size_t lineIndex = rowLines_[index];
   if (file_.lines()[lineIndex].isHeading) return;
@@ -149,33 +149,15 @@ void TasksActivity::activateIndex(const int index) {
 
 void TasksActivity::onRowLongPress(const int index) {
   if (index >= 0 && index < static_cast<int>(rowItems_.size())) nav.selected = index;
-  openOptions();
+  openEditor();
 }
 
-void TasksActivity::openOptions() {
-  app.clearTapFlash();
-  const std::vector<std::string> options = {
-      I18N.get(StrId::STR_TASK_EDIT),
-      I18N.get(hideDone_ ? StrId::STR_TASK_SHOW_DONE : StrId::STR_TASK_HIDE_DONE),
-      I18N.get(StrId::STR_TASK_EXPORT),
-  };
-  optionPopup.show(StrId::STR_TASK_OPTIONS, options, 0, [this](const int selected) {
-    if (selected == 0) {
-      openEditor();
-    } else if (selected == 1) {
-      hideDone_ = !hideDone_;
-      // Persisted immediately: relying on a parent's result callback loses the
-      // change when the screen is left via Home or sleep.
-      SETTINGS.taskHideDone = hideDone_ ? 1 : 0;
-      SETTINGS.saveToFile();
-      rebuildRows();
-      const int last = static_cast<int>(rowItems_.size()) - 1;
-      moveSelectionTo(nav.selected > last ? (last < 0 ? 0 : last) : nav.selected.load());
-    } else if (selected == 2) {
-      showMessage(saveAndRenderPages() ? StrId::STR_TASK_EXPORTED : StrId::STR_TASK_EXPORT_FAILED);
-    }
-  });
-  requestUpdate();
+int TasksActivity::rowForLine(const size_t line) const {
+  // rowLines_ is ascending, so the first row at or past the line is the answer.
+  for (size_t r = 0; r < rowLines_.size(); r++) {
+    if (rowLines_[r] >= line) return static_cast<int>(r);
+  }
+  return rowLines_.empty() ? 0 : static_cast<int>(rowLines_.size()) - 1;
 }
 
 void TasksActivity::openEditor() {
@@ -189,7 +171,11 @@ void TasksActivity::openEditor() {
     return;
   }
 
-  auto editor = makeUniqueNoThrow<TextEditorActivity>(renderer, mappedInput, tasks::listPath(listId_));
+  const int selected = nav.selected;
+  const size_t startLine =
+      selected >= 0 && selected < static_cast<int>(rowLines_.size()) ? rowLines_[selected] : size_t{0};
+  auto editor = makeUniqueNoThrow<TextEditorActivity>(renderer, mappedInput, tasks::listPath(listId_), startLine,
+                                                      /*saveOnBack=*/true);
   if (!editor) {
     LOG_ERR("TSK", "OOM: editor for %s", listId_.c_str());
     return;
@@ -204,12 +190,15 @@ void TasksActivity::openEditor() {
   std::vector<freeink::ui::ListItem>().swap(rowItems_);
   editing_ = true;
 
-  startActivityForResult(std::move(editor), [this](const ActivityResult&) {
+  startActivityForResult(std::move(editor), [this, startLine](const ActivityResult& result) {
     editing_ = false;
     file_.load(tasks::listPath(listId_));
     rebuildRows();
-    const int last = static_cast<int>(rowItems_.size()) - 1;
-    moveSelectionTo(nav.selected > last ? (last < 0 ? 0 : last) : nav.selected.load());
+    // Back on the task the caret was left on, which is usually the one just
+    // edited. Lines map one to one: both tools split the file on
+    // newlines.
+    const auto* at = std::get_if<LineResult>(&result.data);
+    moveSelectionTo(rowForLine(at ? at->line : startLine));
     requestUpdate();
   });
 }
@@ -222,15 +211,7 @@ bool TasksActivity::saveAndRenderPages() {
     return false;
   }
 
-  const int fontId = taskrender::resolveFontId(renderer);
-  if (!taskrender::needsRender(file_, listId_, fontId, hideDone_)) return true;
-
-  // Rendering owns the framebuffer for the duration — it is the only one there
-  // is — so put the screen back afterwards.
-  const bool stored = renderer.storeBwBuffer();
-  const size_t pages = taskrender::renderToBmps(renderer, file_, listId_, fontId, hideDone_);
-  if (stored) renderer.restoreBwBuffer();
-  return pages > 0;
+  return taskrender::refreshPages(renderer, file_, listId_, hideDone_);
 }
 
 void TasksActivity::showMessage(const StrId id) {
@@ -240,15 +221,12 @@ void TasksActivity::showMessage(const StrId id) {
   requestUpdate();
 }
 
-bool TasksActivity::handleCustomInput() {
-  return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
-}
-
 bool TasksActivity::handleButtons() {
-  // Hold Confirm for the options, so button-only boards reach them without the
-  // touch long-press. wasLongPressed() suppresses the release that follows.
-  if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, kOptionsHoldMs)) {
-    openOptions();
+  // Hold Confirm to edit the selected task's text, the button twin of the touch
+  // long-press. wasLongPressed() suppresses the release that follows, so the
+  // task is not also marked.
+  if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, kEditHoldMs)) {
+    openEditor();
     return true;
   }
   // Nothing to mark (an empty list, or one that would not load): Confirm goes
@@ -279,6 +257,13 @@ void TasksActivity::buildScreen(UiScreen& screen) {
                                       static_cast<int16_t>(safe.x)});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
+  // Says where the text gets changed: the hold is otherwise invisible, and
+  // this screen only marks.
+  const int helpLineHeight = renderer.getLineHeight(SMALL_FONT_ID);
+  const fui::Rect band = screen.takeBottom(static_cast<int16_t>(helpLineHeight + metrics.verticalSpacing));
+  GUI.drawHelpText(renderer, Rect{band.x, band.y + metrics.verticalSpacing, band.width, helpLineHeight},
+                   tr(STR_TASK_HOLD_EDIT));
+
   fui::ListProps props;
   props.items = rowItems_.data();
   props.count = static_cast<uint16_t>(rowItems_.size());
@@ -291,8 +276,6 @@ void TasksActivity::buildScreen(UiScreen& screen) {
 }
 
 void TasksActivity::render(RenderLock&& lock) {
-  if (optionPopup.processRender(renderer, mappedInput)) return;
-
   if (file_.error() == TaskFile::Error::None && !rowItems_.empty()) {
     UiListActivity::render(std::move(lock));
     return;

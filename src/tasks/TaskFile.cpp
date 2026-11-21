@@ -4,8 +4,11 @@
 #include <HalStorage.h>
 #include <Logging.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string_view>
+
+#include "CrossPointState.h"
 
 namespace {
 
@@ -38,7 +41,7 @@ constexpr char kStarterList[] =
     "# To do\n"
     "- [x] Open this list\n"
     "- [/] Press Confirm to change a task's state\n"
-    "- [ ] Hold Confirm, then Edit list, to change the text\n"
+    "- [ ] Hold Confirm to edit a line in the Text editor\n"
     "- [ ] Give a task a due date          due:2026-12-31\n"
     "\n"
     "Lines that are not tasks, like this one, are kept as they are.\n";
@@ -137,6 +140,20 @@ bool createList(const std::string& listId) {
   // already a checkbox and only needs its text typed after it.
   const std::string body = "# " + listId + "\n- [ ] \n";
   return writeNewList(path, body.data(), body.size());
+}
+
+std::string sleepListId() {
+  const std::string& chosen = APP_STATE.taskSleepListId;
+  if (!chosen.empty() && Storage.exists(listPath(chosen).c_str())) return chosen;
+  std::vector<std::string> lists;
+  scanLists(lists);
+  return sleepListId(lists);
+}
+
+std::string sleepListId(const std::vector<std::string>& lists) {
+  const std::string& chosen = APP_STATE.taskSleepListId;
+  if (std::find(lists.begin(), lists.end(), chosen) != lists.end()) return chosen;
+  return lists.empty() ? std::string() : lists.front();
 }
 
 }  // namespace tasks

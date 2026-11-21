@@ -15,7 +15,6 @@
 #include <Txt.h>
 #include <Xtc.h>
 
-#include "BleInput.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -23,6 +22,7 @@
 #include <limits>
 #include <string>
 
+#include "BleInput.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "Features.h"
@@ -645,15 +645,11 @@ void SleepActivity::renderTasksSleepScreen() const {
   renderDefaultSleepScreen();
   return;
 #else
-  // The list the user last opened; failing that, the first one on the card, so
-  // a card with a single checklist works without visiting the menu first.
-  std::string listId = APP_STATE.taskListId;
-  if (listId.empty() || !Storage.exists(tasks::listPath(listId).c_str())) {
-    std::vector<std::string> lists;
-    tasks::scanLists(lists);
-    if (lists.empty()) return renderDefaultSleepScreen();
-    listId = lists.front();
-  }
+  // The list chosen with "Show on sleep screen"; failing that, the first one
+  // on the card, so a card with a single checklist works without visiting the
+  // menu first. The list picker marks the same answer.
+  const std::string listId = tasks::sleepListId();
+  if (listId.empty()) return renderDefaultSleepScreen();
 
   // Re-render only when something actually changed. Ticking a task does not
   // change the file size, so the stamp compares content rather than metadata;

@@ -67,9 +67,15 @@ struct FilePathResult {
   std::string path;
 };
 
+// A 0-based line in a text file: where TextEditorActivity left its caret, so
+// the caller can put its own selection back on the same line.
+struct LineResult {
+  uint32_t line = 0;
+};
+
 using ResultVariant =
     std::variant<std::monostate, WifiResult, KeyboardResult, MenuResult, ChapterResult, PercentResult, IntervalResult,
-                 PageResult, ProgressChangeResult, NetworkModeResult, FootnoteResult, FilePathResult>;
+                 PageResult, ProgressChangeResult, NetworkModeResult, FootnoteResult, FilePathResult, LineResult>;
 
 struct ActivityResult {
   bool isCancelled = false;

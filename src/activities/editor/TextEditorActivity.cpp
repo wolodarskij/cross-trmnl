@@ -51,6 +51,14 @@ void TextEditorActivity::onEnter() {
 
   loadFile();
 
+  if (loadError == LoadError::None && startLine > 0) {
+    // Caret at the end of the line: a task's text is what gets typed onto.
+    RenderLock lock;
+    caretLine = startLine < lines.size() ? startLine : lines.size() - 1;
+    caretCol = lines[caretLine].size();
+    ensureCaretVisible();
+  }
+
   // Route BLE keyboard keys into the document instead of the button overlay —
   // but only when there IS a document. On an error screen the sink would swallow
   // the keypress meant to dismiss it, leaving a BLE user stuck.
@@ -614,7 +622,7 @@ void TextEditorActivity::openOptionsPopup() {
         break;
       case 5:  // Save & exit
         if (saveFile()) {
-          finish();
+          finishAtCaret();
           return;
         }
         setBanner(tr(STR_EDITOR_SAVE_FAILED));
@@ -630,10 +638,24 @@ void TextEditorActivity::openOptionsPopup() {
   requestUpdate();
 }
 
+void TextEditorActivity::finishAtCaret() {
+  setResult(LineResult{static_cast<uint32_t>(caretLine)});
+  finish();
+}
+
 void TextEditorActivity::requestExit() {
   if (!dirty) {
-    finish();
+    finishAtCaret();
     return;
+  }
+  if (saveOnBack) {
+    if (saveFile()) {
+      finishAtCaret();
+      return;
+    }
+    // A card that refuses the write must not trap the user here: fall through
+    // to the prompt, whose Confirm leaves without saving.
+    setBanner(tr(STR_EDITOR_SAVE_FAILED));
   }
   // Same reasoning as openOptionsPopup(): ConfirmationActivity is button-driven,
   // so the sink has to be off for a BLE keyboard to answer it.
@@ -644,7 +666,7 @@ void TextEditorActivity::requestExit() {
         if (!result.isCancelled) {
           // Confirm = discard: suppress the save-on-exit in onExit().
           discardRequested = true;
-          finish();
+          finishAtCaret();
           return;
         }
         mappedInput.setBleTextSink(true);
@@ -752,7 +774,7 @@ void TextEditorActivity::loop() {
   if (loadError != LoadError::None) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
         mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      finish();
+      finishAtCaret();
     }
     return;
   }
