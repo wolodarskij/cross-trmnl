@@ -43,8 +43,14 @@ class FontDecompressor {
   void resetStats();
   const Stats& getStats() const { return stats; }
 
+  // getBitmap() calls that returned no bitmap (OOM or a bad group), so the glyph
+  // was not drawn. Never reset: callers compare a value read before a render
+  // with one read after it.
+  uint32_t missingBitmapCount() const { return missingBitmaps; }
+
  private:
   Stats stats;
+  uint32_t missingBitmaps = 0;
   InflateReader inflateReader;
 
   // Page buffer slots: each style gets its own flat glyph buffer with sorted lookup.

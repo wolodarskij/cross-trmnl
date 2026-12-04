@@ -660,7 +660,12 @@ void SleepActivity::renderTasksSleepScreen() const {
     const int fontId = taskrender::resolveFontId(renderer);
     if (taskrender::needsRender(file, listId, fontId, hideDone)) {
       LOG_DBG("SLP", "Task pages stale, re-rendering %s", listId.c_str());
-      taskrender::renderToBmps(renderer, file, listId, fontId, hideDone);
+      if (taskrender::renderToBmps(renderer, file, listId, fontId, hideDone) == 0) {
+        // Glyph caches left by earlier screens can hold the heap that
+        // decompressing the task font needs; free them and try once more.
+        if (auto* fcm = renderer.getFontCacheManager()) fcm->clearCache();
+        taskrender::renderToBmps(renderer, file, listId, fontId, hideDone);
+      }
     }
   }
 

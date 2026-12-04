@@ -1,6 +1,8 @@
 #include "TaskRenderer.h"
 
 #include <EpdFontFamily.h>
+#include <FontCacheManager.h>
+#include <FontDecompressor.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -29,15 +31,26 @@ std::string stampPath(const std::string& listId) {
   return std::string(tasks::kTasksDir) + "/." + listId + ".stamp";
 }
 
-// One line: "<hash> <fontId> <hideDone> <pages>".
+// A stamp of another version is not trusted. Version 1 (no version field) was
+// also written after renders that dropped glyphs.
+constexpr unsigned kStampVersion = 2;
+
+// One line: "<version> <hash> <fontId> <hideDone> <pages>".
 bool readStamp(const std::string& listId, uint32_t& hash, int& fontId, int& hideDone, int& pages) {
   char buf[96] = {};
   const size_t got = Storage.readFileToBuffer(stampPath(listId).c_str(), buf, sizeof(buf) - 1);
   if (got == 0) return false;
+  unsigned version = 0;
   unsigned long h = 0;
-  if (sscanf(buf, "%lu %d %d %d", &h, &fontId, &hideDone, &pages) != 4) return false;
+  if (sscanf(buf, "%u %lu %d %d %d", &version, &h, &fontId, &hideDone, &pages) != 5) return false;
+  if (version != kStampVersion) return false;
   hash = static_cast<uint32_t>(h);
   return true;
+}
+
+void removeStamp(const std::string& listId) {
+  const std::string path = stampPath(listId);
+  if (Storage.exists(path.c_str())) Storage.remove(path.c_str());
 }
 
 void writeStamp(const std::string& listId, const uint32_t hash, const int fontId, const bool hideDone,
@@ -45,8 +58,8 @@ void writeStamp(const std::string& listId, const uint32_t hash, const int fontId
   HalFile f;
   if (!Storage.openFileForWrite("TSK", stampPath(listId), f)) return;
   char buf[96];
-  const int n =
-      snprintf(buf, sizeof(buf), "%lu %d %d %u\n", (unsigned long)hash, fontId, hideDone ? 1 : 0, (unsigned)pages);
+  const int n = snprintf(buf, sizeof(buf), "%u %lu %d %d %u\n", kStampVersion, (unsigned long)hash, fontId,
+                         hideDone ? 1 : 0, (unsigned)pages);
   if (n > 0) f.write(buf, static_cast<size_t>(n));
   f.flush();
 }
@@ -165,6 +178,12 @@ size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::stri
   const size_t totalPages =
       rows.empty() ? 1 : std::min(kMaxPages, (rows.size() + rowsPerPage - 1) / static_cast<size_t>(rowsPerPage));
 
+  // The built-in reader fonts are compressed; a glyph whose group cannot be
+  // decompressed (no heap) is skipped by drawText() without an error.
+  const FontCacheManager* fcm = renderer.getFontCacheManager();
+  const FontDecompressor* decompressor = fcm ? fcm->getDecompressor() : nullptr;
+  const uint32_t missingBefore = decompressor ? decompressor->missingBitmapCount() : 0;
+
   for (size_t page = 0; page < totalPages; page++) {
     renderer.clearScreen();
 
@@ -239,6 +258,15 @@ size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::stri
   for (size_t p = totalPages + 1; p <= kMaxPages; p++) {
     const std::string path = pagePath(listId, p);
     if (Storage.exists(path.c_str())) Storage.remove(path.c_str());
+  }
+
+  // Without a stamp the next sleep screen renders the pages again.
+  const uint32_t missing = decompressor ? decompressor->missingBitmapCount() - missingBefore : 0;
+  if (missing > 0) {
+    LOG_ERR("TSK", "%u glyph(s) not drawn on the pages of %s (free=%u maxAlloc=%u)", (unsigned)missing, listId.c_str(),
+            (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+    removeStamp(listId);
+    return 0;
   }
 
   writeStamp(listId, contentHash(file), fontId, hideDone, totalPages);

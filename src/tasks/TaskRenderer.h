@@ -45,7 +45,9 @@ bool needsRender(const TaskFile& file, const std::string& listId, int fontId, bo
 
 // Draws the list and writes the pages. Returns the number of pages written, or
 // 0 on failure. Deletes pages left over from a previous, longer render so a
-// stale page 3 never outlives the list.
+// stale page 3 never outlives the list. A render in which a compressed glyph
+// could not be drawn also returns 0 and leaves no stamp, so needsRender() asks
+// for the pages again.
 size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::string& listId, int fontId, bool hideDone);
 
 // needsRender() + renderToBmps() for a screen that is on display: the
