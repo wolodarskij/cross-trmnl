@@ -5,13 +5,13 @@
 | Path | Content |
 |---|---|
 | `/tasks/<listId>.md` | The task list (Markdown checklist). |
-| `/tasks/<listId>-<n>.bmp` | Page `n` of the rendered list, 1-bit BMP, 480x800 portrait. At most 8 pages. |
+| `/tasks/<listId>-<n>.bmp` | Page `n` of the rendered list, 1-bit BMP in the screen orientation of the render (480x800 in portrait on the X4). At most 8 pages. |
 | `/tasks/.<listId>.stamp` | One line: `<version> <hash> <fontId> <hideDone> <pages>`. Version is `2`. |
 
 ## `taskrender` (`src/tasks/TaskRenderer.h`, `src/tasks/TaskRenderer.cpp`)
 
 - `renderToBmps()` draws each page into the framebuffer and writes it with `ScreenshotUtil::saveFramebufferAsBmp()`.
-- The task rows use the task font: a built-in Noto reader font (compressed) or an SD card font. The list name and the footer use the UI fonts (not compressed).
+- The task rows use the task font: a built-in Noto Sans reader font (compressed) or an SD card font. An SD card font at a size that the reader font does not use gets its own font id from `SdCardFontSystem::ensureExtraSize()`. The list name and the footer use the UI fonts (not compressed).
 - `renderToBmps()` reads `FontDecompressor::missingBitmapCount()` before and after the render. When the count went up, a compressed glyph was not drawn. The function then removes the stamp, logs `TSK ... glyph(s) not drawn`, and returns 0.
 - `renderToBmps()` writes the stamp only after a complete render.
 - `needsRender()` is true when the stamp is missing, has another version, or names another content hash, font id or hide-done choice, or when page 1 is missing.

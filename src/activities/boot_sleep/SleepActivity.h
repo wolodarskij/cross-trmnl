@@ -11,13 +11,11 @@ class SleepActivity final : public Activity {
   explicit SleepActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool fromTimeout = false)
       : Activity("Sleep", renderer, mappedInput), fromTimeout(fromTimeout) {}
   void onEnter() override;
-  // The stack is torn down on the way into deep sleep; the lifecycle must not
-  // bring it back while the sleep screen renders.
-  bool suspendsBluetooth() const override { return true; }
 
  private:
   void renderDefaultSleepScreen() const;
   void renderCustomSleepScreen() const;
+  bool renderCustomSleepBmp(const std::string& path) const;
   void renderCoverSleepScreen() const;
   void renderDashboardSleepScreen(bool autoUpdate) const;
   void renderTasksSleepScreen() const;
@@ -30,4 +28,7 @@ class SleepActivity final : public Activity {
   void renderBlankSleepScreen() const;
 
   bool fromTimeout = false;
+  // Cover + Transparent: the cover under the overlay, and the same cover while its gray planes are redrawn.
+  mutable const Bitmap* overlayCover = nullptr;
+  mutable const Bitmap* overlayGrayCover = nullptr;
 };

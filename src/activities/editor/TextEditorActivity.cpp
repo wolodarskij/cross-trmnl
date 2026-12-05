@@ -1,5 +1,6 @@
 #include "TextEditorActivity.h"
 
+#include <Epub.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -17,10 +18,9 @@
 #include "fontIds.h"
 
 namespace {
-// NOTOSERIF_14 is the one reader-size family compiled into every build
-// (the NOTOSANS set is dropped under OMIT_FONTS), and a fixed built-in font
-// keeps the editor free of the SD-font glyph-prewarm dance TxtReader needs.
-constexpr int kEditorFontId = NOTOSERIF_14_FONT_ID;
+// A fixed built-in font keeps the editor free of the SD-font glyph prewarm
+// that the reader needs.
+constexpr int kEditorFontId = NOTOSANS_14_FONT_ID;
 constexpr unsigned long kConfirmLongPressMs = 700;
 constexpr unsigned long kBannerMs = 2000;
 // Stack read buffer. Deliberately small: loadFile() runs on the main loop task,
@@ -268,14 +268,15 @@ bool TextEditorActivity::saveFile() {
 }
 
 void TextEditorActivity::invalidateTxtReaderCache() const {
-  // TxtReader's page-offset cache only self-invalidates when the file SIZE
-  // changes; a same-size edit would serve stale page boundaries. Drop it.
-  // (Txt's constructor is pure — it just hashes the path — so this is cheap and
-  // safe even for a file that does not exist yet.)
-  const Txt txt(filePath, "/.crosspoint");
-  const std::string indexPath = txt.getCachePath() + "/index.bin";
-  if (Storage.exists(indexPath.c_str())) {
-    Storage.remove(indexPath.c_str());
+  // The reader's TXT cache checks only the file size, so a same-size edit would
+  // keep stale pages. Drop the converted HTML, the sections and book.bin; the
+  // reading progress stays. Epub's constructor only hashes the path.
+  const Epub book(filePath, "/.crosspoint");
+  const std::string& cachePath = book.getCachePath();
+  Txt::invalidateCache(cachePath);
+  const std::string bookBin = cachePath + "/book.bin";
+  if (Storage.exists(bookBin.c_str())) {
+    Storage.remove(bookBin.c_str());
   }
 }
 

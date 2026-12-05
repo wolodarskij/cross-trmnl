@@ -131,7 +131,7 @@ void BleButtonMapActivity::render(RenderLock&&) {
 
   if (step == Step::WaitForKey) {
     GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
-                      tr(STR_BT_PRESS_REMOTE));
+                      tr(STR_BT_PRESS_MAP_KEY));
     // Show the current mappings so the user sees progress.
     int row = 0;
     for (const auto& e : SETTINGS.bleKeyMap) {

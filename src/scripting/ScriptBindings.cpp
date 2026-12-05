@@ -288,8 +288,10 @@ int l_screen_update(lua_State* L) {
   HalDisplay::RefreshMode mode = HalDisplay::FAST_REFRESH;
   const char* m = lua_tostring(L, 1);
   if (m) {
-    if (!strcmp(m, "full")) mode = HalDisplay::FULL_REFRESH;
-    else if (!strcmp(m, "half")) mode = HalDisplay::HALF_REFRESH;
+    if (!strcmp(m, "full"))
+      mode = HalDisplay::FULL_REFRESH;
+    else if (!strcmp(m, "half"))
+      mode = HalDisplay::HALF_REFRESH;
   }
   gfx(L).displayBuffer(mode);
   return 0;
@@ -514,7 +516,10 @@ int l_http_get(lua_State* L) {
   }
 
   std::string body;
-  const bool ok = HttpDownloader::fetchUrl(std::string(url), body);
+  const bool ok = HttpDownloader::fetchUrl(std::string(url), [&body](const uint8_t* data, const size_t len) {
+    body.append(reinterpret_cast<const char*>(data), len);
+    return true;
+  });
   if (!ok) {
     lua_pushnil(L);
     lua_pushstring(L, "http request failed");
@@ -699,8 +704,7 @@ const luaL_Reg kScreen[] = {{"clear", l_screen_clear},   {"text", l_screen_text}
                             {"save", l_screen_save},     {"width", l_screen_width},   {"height", l_screen_height},
                             {"invert", l_screen_invert}, {"update", l_screen_update}, {nullptr, nullptr}};
 
-const luaL_Reg kInput[] = {
-    {"wait", l_input_wait}, {"poll", l_input_poll}, {"down", l_input_down}, {nullptr, nullptr}};
+const luaL_Reg kInput[] = {{"wait", l_input_wait}, {"poll", l_input_poll}, {"down", l_input_down}, {nullptr, nullptr}};
 
 const luaL_Reg kFs[] = {{"read", l_fs_read},     {"readRange", l_fs_readrange}, {"write", l_fs_write},
                         {"append", l_fs_append}, {"remove", l_fs_remove},       {"mkdir", l_fs_mkdir},

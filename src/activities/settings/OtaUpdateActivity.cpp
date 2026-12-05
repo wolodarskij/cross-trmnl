@@ -1,11 +1,10 @@
 #include "OtaUpdateActivity.h"
 
-#include "BleInput.h"
-
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <WiFi.h>
 
+#include "BleInput.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
@@ -81,8 +80,8 @@ void OtaUpdateActivity::onEnter() {
   LOG_DBG("OTA", "Turning on WiFi...");
   // Free the BLE stack BEFORE bringing WiFi up (shared C3 radio + WiFi driver
   // sizes its buffer pools at init — see WifiSelectionActivity). No-op when off.
-  bleinput::stop();
-  WiFi.mode(WIFI_STA);
+  // WifiSelectionActivity refuses Wi-Fi when the stop fails.
+  if (bleinput::stop()) WiFi.mode(WIFI_STA);
 
   // Launch WiFi selection subactivity
   LOG_DBG("OTA", "Launching WifiSelectionActivity...");
@@ -167,7 +166,11 @@ void OtaUpdateActivity::render(RenderLock&&) {
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (state == FINISHED) {
     renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATE_COMPLETE), true, EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, top + height + metrics.verticalSpacing, tr(STR_POWER_ON_HINT));
+    const int hintY = top + height + metrics.verticalSpacing;
+    const Rect hintBounds{metrics.contentSidePadding, hintY, pageWidth - metrics.contentSidePadding * 2,
+                          pageHeight - hintY};
+    UITheme::drawCenteredWrappedText(renderer, hintBounds, UI_10_FONT_ID, tr(STR_POWER_ON_HINT), 3, true,
+                                     EpdFontFamily::REGULAR, UITheme::TextVerticalAlignment::TOP);
   }
 
   renderer.displayBuffer();

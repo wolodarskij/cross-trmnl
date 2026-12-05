@@ -7,3 +7,10 @@ bin/clang-format-fix text eol=lf
 # Windows batch files are CRLF; keep autocrlf from turning them into
 # spurious whole-file conflicts.
 *.bat text eol=crlf
+
+# Patch files are applied by `git apply` in the build scripts, which needs the
+# LF endings of the patched sources.
+*.patch text eol=lf
+
+# Preserve the original whitespace in copied license texts.
+licenses/*.txt -whitespace

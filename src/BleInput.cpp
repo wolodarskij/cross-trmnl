@@ -1,46 +1,29 @@
 #include "BleInput.h"
 
-#include <GfxRenderer.h>
-#include <HalPowerManager.h>
+#include <BlePageTurner.h>
 #include <I18n.h>
+#include <Logging.h>
+#include <WiFi.h>
 
 #include <cstdio>
 #include <cstring>
 
 #include "CrossPointSettings.h"
-#include "MappedInputManager.h"
-#include "components/UITheme.h"
 
 namespace bleinput {
 
 namespace {
-volatile bool g_startInProgress = false;
-// Caps Lock state of the connected keyboard. HID reports carry Shift/Ctrl/Alt/GUI
-// as modifier bits but Caps Lock only as a key press, so the host toggles it
-// itself. Reset when the stack goes down: a newly paired keyboard starts off.
 bool g_capsLock = false;
 }  // namespace
 
-// NimBLE controller init/deinit hang (interrupt WDT) if run at the 10 MHz low-power
-// frequency, so force normal CPU speed around both. Centralized here so every caller
-// (boot restore, settings toggle, reader toggle, sleep) is covered automatically.
-bool ensureStarted() {
-  g_startInProgress = true;
-  HalPowerManager::Lock powerLock;
-  const bool ok = BleHid.begin(kHostName);
-  g_startInProgress = false;
-  return ok;
-}
+bool keyboardWanted() { return SETTINGS.ble.enabled && SETTINGS.bluetoothEnabled && WiFi.getMode() == WIFI_MODE_NULL; }
 
-bool startInProgress() { return g_startInProgress; }
-
-// Full teardown (NimBLE deinit), not just a link drop, so the BLE stack's RAM is
-// returned to the heap — otherwise memory-hungry work like EPUB inflate can't
-// allocate even after the user turns Bluetooth off.
-void stop() {
-  HalPowerManager::Lock powerLock;
-  BleHid.end();
+bool stop() {
   g_capsLock = false;
+  // A start in flight finishes first (up to about 3 s) before the stack can stop.
+  if (bleturner::stopNow(5000)) return true;
+  LOG_ERR("BLE", "Radio did not stop before Wi-Fi");
+  return false;
 }
 
 bool encodeKey(const freeink::KeyEvent& ev, uint8_t& kind, uint8_t& value) {

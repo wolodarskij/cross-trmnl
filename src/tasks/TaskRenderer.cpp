@@ -124,17 +124,16 @@ int resolveFontId(GfxRenderer& renderer) {
 
   const uint8_t pt =
       snapToNearestPointSize(BUILTIN_READER_POINT_SIZES, std::size(BUILTIN_READER_POINT_SIZES), s.taskFontPointSize);
-  const bool sans = (s.taskFontFamily == CrossPointSettings::NOTOSANS);
   switch (pt) {
     case 12:
-      return sans ? NOTOSANS_12_FONT_ID : NOTOSERIF_12_FONT_ID;
+      return NOTOSANS_12_FONT_ID;
     case 16:
-      return sans ? NOTOSANS_16_FONT_ID : NOTOSERIF_16_FONT_ID;
+      return NOTOSANS_16_FONT_ID;
     case 18:
-      return sans ? NOTOSANS_18_FONT_ID : NOTOSERIF_18_FONT_ID;
+      return NOTOSANS_18_FONT_ID;
     case 14:
     default:
-      return sans ? NOTOSANS_14_FONT_ID : NOTOSERIF_14_FONT_ID;
+      return NOTOSANS_14_FONT_ID;
   }
 }
 
@@ -247,8 +246,7 @@ size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::stri
              tr(STR_TASK_IN_PROGRESS), (unsigned)done, tr(STR_TASK_DONE));
     renderer.drawText(SMALL_FONT_ID, kMargin, h - footerHeight, footer);
 
-    if (!ScreenshotUtil::saveFramebufferAsBmp(pagePath(listId, page + 1).c_str(), renderer.getFrameBuffer(),
-                                              renderer.getDisplayWidth(), renderer.getDisplayHeight())) {
+    if (!ScreenshotUtil::saveFramebufferAsBmp(pagePath(listId, page + 1).c_str(), renderer)) {
       LOG_ERR("TSK", "Failed to write task page %u for %s", (unsigned)(page + 1), listId.c_str());
       return 0;
     }
@@ -276,13 +274,18 @@ size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::stri
 
 bool refreshPages(GfxRenderer& renderer, const TaskFile& file, const std::string& listId, const bool hideDone) {
   const int fontId = resolveFontId(renderer);
-  if (!needsRender(file, listId, fontId, hideDone)) return true;
+  if (!needsRender(file, listId, fontId, hideDone)) {
+    sdFontSystem.releaseExtraSize(renderer);
+    return true;
+  }
 
   // Rendering owns the framebuffer for the duration — it is the only one there
   // is — so put the screen back afterwards.
   const bool stored = renderer.storeBwBuffer();
   const size_t pages = renderToBmps(renderer, file, listId, fontId, hideDone);
   if (stored) renderer.restoreBwBuffer();
+  // The pages are BMPs now; the task font does not stay in RAM beside a book.
+  sdFontSystem.releaseExtraSize(renderer);
   return pages > 0;
 }
 

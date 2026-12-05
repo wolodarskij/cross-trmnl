@@ -61,8 +61,6 @@ class TextEditorActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  // Keep a connected BLE keyboard usable while editing, wherever we were opened from.
-  bool keepsBluetoothAlive() const override { return true; }
   // Hold off the idle timer while there are unsaved edits. (onExit() still saves,
   // so this is comfort rather than the safety net.)
   bool preventAutoSleep() override { return dirty; }

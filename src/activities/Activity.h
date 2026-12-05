@@ -30,6 +30,8 @@ class Activity {
   virtual ~Activity() = default;
   virtual void onEnter();
   virtual void onExit();
+  // Last chance to queue activity-owned state before sleep events are drained.
+  virtual void prepareForSleep() {}
   virtual void loop() {}
 
   virtual void render(RenderLock&&) {}
@@ -48,21 +50,10 @@ class Activity {
   virtual bool requiresExclusiveStorageLoop() const { return false; }
   virtual bool isReaderActivity() const { return false; }
   virtual bool isDashboardActivity() const { return false; }
-  // True for screens where the user has explicitly asked for Bluetooth right now
-  // (the Bluetooth settings screen, an open text field). The lifecycle starts the
-  // stack behind a lower heap floor there, since no reader build/render headroom
-  // is needed. BLE is otherwise resident on every screen while enabled (see
-  // ActivityManager::bluetoothShouldBeActive), so this no longer gates residency.
-  virtual bool keepsBluetoothAlive() const { return false; }
-  // True while the current activity is doing heap-heavy work that must finish
-  // before the BLE stack (~52 KB) may start.
-  virtual bool deferBluetoothStart() const { return false; }
-  // True for activities during which the BLE stack must stay down even though
-  // Bluetooth is enabled: the sleep transition (the stack is torn down before
-  // deep sleep and must not be restarted while the sleep screen renders).
-  // WiFi-using activities do not need this: they call bleinput::stop() and
-  // bring WiFi up in the same call, and the lifecycle's WiFi gate holds it down.
-  virtual bool suspendsBluetooth() const { return false; }
+  virtual bool acceptsRemoteInput() const { return false; }
+  // The screen reads the Bluetooth remote itself (pairing, page-key learning), so the
+  // Bluetooth keyboard leaves the remote's keys to it.
+  virtual bool readsBluetoothRemote() const { return false; }
   // Returns true when the activity schedules its own forced refresh.
   virtual bool handleForcedRefresh() { return false; }
   virtual bool isHomeActivity() const { return false; }

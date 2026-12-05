@@ -2,6 +2,10 @@
 .idea
 .DS_Store
 .vscode
+.zed
+.codex
+.artifacts
+.impeccable
 open-x4-sdk
 fs_
 lib/EpdFont/fontsrc
@@ -32,7 +36,7 @@ tools/luac/bin/
 .claude/*
 !.claude/skills/
 # pioarduino custom_sdkconfig scaffold: generated on every core rebuild (see
-# the NimBLE trims in platformio.ini); never source, safe to delete.
+# custom_sdkconfig in platformio.ini); never source, safe to delete.
 .dummy/
 # ESP-IDF Component Manager downloads; restored by the build from the
 # component manifests, never edited by hand.
@@ -42,4 +46,5 @@ managed_components/
 /CMakeLists.txt
 /dependencies.lock
 sdkconfig.sticky
+sdkconfig.x4pro
 flake.*

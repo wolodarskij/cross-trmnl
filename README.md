@@ -42,8 +42,10 @@ CrossPoint README, preserved verbatim).
   draw, read buttons, read/write files, and fetch over WiFi; Back aborts any
   script, memory is capped, and errors are caught. See
   [docs/SCRIPTING.md](./docs/SCRIPTING.md).
-- **Bluetooth keyboards & page-turner remotes** — pair BLE HID devices
-  (Settings → System → Bluetooth), turn pages from a remote, navigate every
+- **Bluetooth keyboards & page-turner remotes** — upstream's Bluetooth page
+  turner pairs the remote and turns pages in the reader (Settings →
+  Connectivity → Bluetooth Page Turner). Its **Bluetooth Keyboard** option
+  keeps the remote or keyboard working on every other screen: navigate every
   menu and type into every text field from a real keyboard, in the keyboard's
   own layout (15 built in: US, UK, German, French, Spanish, Italian,
   Portuguese, Brazilian, Swedish/Finnish, Danish, Russian, Ukrainian, Polish,
@@ -142,36 +144,29 @@ you will see.
 
 ### Bluetooth keyboard / remote
 
-1. Settings → System → **Bluetooth** → toggle Bluetooth on → **Scan & Pair**
-   and select your device (bonds persist; it auto-reconnects afterwards, on
-   every screen — home, browser, settings and reader alike). **Paired
-   Devices** marks the live link as *Connected*.
-2. A keyboard works immediately: arrows/Enter/Escape navigate menus,
-   PageUp/PageDown turn pages, and typing goes into whatever text field is
-   open (WiFi passwords, search, settings, the text editor). Remotes map
-   their buttons via **Map Remote Buttons**.
+1. Settings → Connectivity → **Bluetooth Page Turner** → turn it on →
+   **Scan for Remotes** and select your device. **Paired Remotes** lists the
+   saved remotes. In a book the page turner turns pages; **Map Buttons** on
+   that screen maps the remote's buttons for the reader.
+2. Open **Bluetooth Keyboard** on the same screen and turn it on. Outside the
+   reader, arrows/Enter/Escape navigate menus, PageUp/PageDown turn pages, and
+   typing goes into whatever text field is open (WiFi passwords, search,
+   settings, the text editor). **Map Buttons** there maps remote buttons to
+   the device buttons.
 3. Pick the keyboard's language under **Keyboard layout** so keys type what
    is printed on them (AltGr levels and Caps Lock included). **Hide on-screen
    keyboard** drops the on-screen keys from text fields while a keyboard is
    connected: type on the keyboard, Enter/OK confirms, Esc/Back cancels, and
    the field grows the on-screen keys back the moment the keyboard drops off.
-4. While reading, toggle Bluetooth from the reader menu; a status-bar icon
-   shows when a device is connected.
+4. A status-bar icon in the reader shows when a device is connected.
 
 Notes: BLE only — the ESP32-C3 has no Bluetooth Classic, so Classic-only
-devices can't connect. Bluetooth is suspended whenever WiFi is in use (one
-radio, and the two stacks don't fit in RAM together) and while it is off it
-costs zero heap. Adding a keyboard layout is one table in
-`src/BleKeyboardLayouts.cpp` (only the keys that differ from US or from a
-parent layout) plus a name in `english.yaml`; unused layouts live in flash
-and cost no RAM.
-
-The BLE host itself is a project copy of the FreeInk SDK's `BleKeyboardHost`
-in `lib/BleKeyboardHost`, carrying HID-report fixes the SDK does not have yet
-(keyboards with several HID service instances, e.g. the 8BitDo Retro). The
-`freeink-sdk` submodule is never modified; `lib/BleKeyboardHost/UPSTREAM.md`
-records the origin commit and the patch, so the copy can be re-synced with
-upstream or the fix sent there.
+devices can't connect. The radio stops whenever WiFi is in use (one radio, and
+the two stacks don't fit in RAM together). Adding a keyboard layout is one
+table in `src/BleKeyboardLayouts.cpp` (only the keys that differ from US or
+from a parent layout) plus a name in `english.yaml`; unused layouts live in
+flash and cost no RAM. How the keyboard shares the page turner's radio:
+[docs/bluetooth-keyboard.md](./docs/bluetooth-keyboard.md).
 
 ### Text editor
 

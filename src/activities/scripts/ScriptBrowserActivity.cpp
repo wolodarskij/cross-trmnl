@@ -35,8 +35,7 @@ void ScriptBrowserActivity::loadScripts() {
       // having — the source reports file:line on an error, the bytecode loads
       // in less memory. require() has no user to ask, which is why it silently
       // prefers .luac and this list does not.
-      if (name[0] != '.' &&
-          (FsHelpers::checkFileExtension(fn, ".lua") || FsHelpers::checkFileExtension(fn, ".luac"))) {
+      if (name[0] != '.' && (FsHelpers::checkFileExtension(fn, ".lua") || FsHelpers::checkFileExtension(fn, ".luac"))) {
         scripts_.emplace_back(name);
       }
     }

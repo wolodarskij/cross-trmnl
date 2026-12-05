@@ -7,7 +7,7 @@
 class FontDecompressor {
  public:
   static constexpr uint16_t MAX_PAGE_GLYPHS = 512;
-  static constexpr uint8_t MAX_PAGE_SLOTS = 4;  // One per font style (R/B/I/BI)
+  static constexpr uint8_t MAX_PAGE_SLOTS = 8;  // One per font/style pair: body R/B/I/BI plus heading sizes
 
   FontDecompressor() = default;
   ~FontDecompressor();
@@ -41,7 +41,6 @@ class FontDecompressor {
   };
   void logStats(const char* label = "FDC");
   void resetStats();
-  const Stats& getStats() const { return stats; }
 
   // getBitmap() calls that returned no bitmap (OOM or a bad group), so the glyph
   // was not drawn. Never reset: callers compare a value read before a render
@@ -54,7 +53,7 @@ class FontDecompressor {
   InflateReader inflateReader;
 
   // Page buffer slots: each style gets its own flat glyph buffer with sorted lookup.
-  // Up to MAX_PAGE_SLOTS (4) styles can be prewarmed simultaneously.
+  // Up to MAX_PAGE_SLOTS font/style pairs can be prewarmed simultaneously.
   struct PageGlyphEntry {
     uint32_t glyphIndex;
     uint32_t bufferOffset;

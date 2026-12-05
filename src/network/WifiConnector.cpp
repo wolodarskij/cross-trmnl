@@ -3,6 +3,7 @@
 #include <Logging.h>
 #include <WiFi.h>
 
+#include "BleInput.h"
 #include "WifiCredentialStore.h"
 
 namespace {
@@ -52,6 +53,8 @@ bool WifiConnector::connectToSaved(uint32_t perNetworkTimeoutMs) {
     LOG_INF("WFC", "No saved WiFi credentials");
     return false;
   }
+  // The Bluetooth keyboard may hold the shared radio; both stacks do not fit in the heap.
+  if (!bleinput::stop()) return false;
 
   // Last-connected network first: it is the most likely to be in range and
   // avoids burning the timeout budget on stale entries.

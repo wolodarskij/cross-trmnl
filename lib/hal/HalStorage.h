@@ -23,7 +23,6 @@ class HalStorage {
  public:
   HalStorage();
   bool begin();
-  bool ready() const;
   // Stop the SD card for deep sleep: unmount, stop the SDMMC host, and release
   // the bus pads (no-op on SPI boards). Call only after all file users have
   // stopped; open HalFiles become invalid. A deep-sleep wake resets the MCU and
@@ -36,7 +35,10 @@ class HalStorage {
   void endUsbDrive();
   UsbDriveState usbDriveState() const;
   bool usbDriveHostSuspended() const;
-  std::vector<String> listFiles(const char* path = "/", int maxFiles = 200);
+  // Card capacity and used space (the first used-space call scans the FAT; the SDK caches it ~20 s).
+  uint64_t sdTotalBytes();
+  // False means unavailable, including a failed scan; zero can also be a valid result.
+  bool sdUsedBytes(uint64_t& usedBytes);
 
   // Ceiling on a single readFile(), in bytes. The result is one contiguous
   // Arduino String on the general heap, so this is a heap-protection limit, not
@@ -71,6 +73,9 @@ class HalStorage {
   bool readFileToStream(const char* path, Print& out, size_t chunkSize = 256);
   // Read up to `bufferSize-1` bytes into `buffer`, null-terminating it. Returns bytes read.
   size_t readFileToBuffer(const char* path, char* buffer, size_t bufferSize, size_t maxBytes = 0);
+  // Read the whole file at `path` into `out`. Fails (without allocating) on
+  // missing, directory, empty, above-`cap`, or short-read files.
+  bool readFileToString(const char* moduleName, const std::string& path, size_t cap, std::string& out);
   // Write a string to `path` on the SD card. Overwrites existing file.
   // Returns true on success.
   bool writeFile(const char* path, const String& content);
@@ -82,11 +87,12 @@ class HalStorage {
   bool exists(const char* path);
   bool remove(const char* path);
   bool rename(const char* oldPath, const char* newPath);
+  // Move a fully written temp file over `path`, replacing any existing file.
+  bool replaceFile(const char* tmpPath, const char* path);
   bool rmdir(const char* path);
 
   bool openFileForRead(const char* moduleName, const char* path, HalFile& file);
   bool openFileForRead(const char* moduleName, const std::string& path, HalFile& file);
-  bool openFileForRead(const char* moduleName, const String& path, HalFile& file);
   bool openFileForWrite(const char* moduleName, const char* path, HalFile& file);
   bool openFileForWrite(const char* moduleName, const std::string& path, HalFile& file);
   bool openFileForWrite(const char* moduleName, const String& path, HalFile& file);
@@ -99,7 +105,6 @@ class HalStorage {
  private:
   static HalStorage instance;
 
-  bool initialized = false;
   SemaphoreHandle_t storageMutex = nullptr;
 };
 
@@ -129,6 +134,7 @@ class HalFile : public Print {
   bool seek64(uint64_t pos);
   bool seekCur(int64_t offset);
   bool seekSet(size_t offset);
+  bool truncate(uint64_t length);
   int available() const;
   size_t position() const;
   int read(void* buf, size_t count);
@@ -136,7 +142,6 @@ class HalFile : public Print {
   size_t write(const uint8_t* buf, size_t count) override;
   size_t write(const void* buf, size_t count);
   size_t write(uint8_t b) override;
-  bool rename(const char* newPath);
   bool isDirectory() const;
   void rewindDirectory();
   bool close();

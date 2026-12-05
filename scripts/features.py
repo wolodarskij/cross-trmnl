@@ -8,7 +8,6 @@ removes the feature's source directories from the build so the LDF never sees
 their includes, and keeps the feature's library out of the link.
 
 Features: BLUETOOTH, DASHBOARD (x4-dashboard-server source), TRMNL, LUA, TASKS.
-The `slim` env always builds without Bluetooth.
 """
 
 import os
@@ -24,13 +23,12 @@ def _enabled(name):
 
 
 flags = {name: _enabled(name) for name in FEATURES}
-if env["PIOENV"] == "slim":
-    flags["BLUETOOTH"] = False
 
 defines = [("CROSSPOINT_FEATURE_%s" % name, 1 if on else 0) for name, on in flags.items()]
 # The SDK's own switch for BleKeyboardHost: 1 compiles the NimBLE central, 0 links
-# its no-op stubs. Owned here rather than per env in platformio.ini so the two
-# switches can never disagree.
+# its no-op stubs. [ble_page_turner] in platformio.ini sets it to 1; this script
+# owns it, so the two switches can never disagree.
+env.Replace(BUILD_FLAGS=[f for f in env.get("BUILD_FLAGS", []) if not f.startswith("-DFREEINK_CAP_BLE_HID_HOST")])
 defines.append(("FREEINK_CAP_BLE_HID_HOST", 1 if flags["BLUETOOTH"] else 0))
 env.Append(CPPDEFINES=defines)
 

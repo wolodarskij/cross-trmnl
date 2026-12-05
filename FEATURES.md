@@ -123,36 +123,30 @@ only one compiled in the selector disappears and that source is used.
 ### Optional features (build switches)
 - Every fork feature is a build option: `build.bat default --no-bluetooth
   --no-dashboard --no-trmnl --no-lua --no-tasks` in any combination (all on by
-  default;
-  `slim` is always without Bluetooth). `scripts/features.py` turns the flags
+  default). `scripts/features.py` turns the flags
   into `CROSSPOINT_FEATURE_*` defines (`src/Features.h`), drops the feature's
   sources from the build so the LDF never pulls its library (Lua, NimBLE),
   and hides its settings rows. Settings fields and enum values stay in every
   variant so `settings.json` survives flashing a different one.
 
 ### Bluetooth HID input (BLE keyboards & page-turner remotes)
-- Built on a project copy of the FreeInk SDK's `BleKeyboardHost`
-  (`lib/BleKeyboardHost`, NimBLE central, enabled via
-  `FREEINK_CAP_BLE_HID_HOST`). The copy carries HID-report fixes the submodule
-  lacks; `lib/BleKeyboardHost/UPSTREAM.md` records the origin commit and the
-  diff, and the submodule itself is never modified. The lifecycle is ported from
-  upstream's `feat-bluetooth` branch: scan/pair/bond UI
-  (Settings → System → Bluetooth), NVS-persisted bonds with auto-reconnect,
-  a per-button remap UI for remotes, an in-reader Bluetooth toggle, and a
-  status-bar icon while connected. The paired-device list marks the live
-  link and no longer re-issues a connect to it.
-- **RAM lifecycle**: while Bluetooth is enabled the stack is resident on every
-  screen (so a keyboard drives home, browser and settings too) except while
-  WiFi is up or the device is going to sleep; `begin()`/`end()` return the
-  full ~52 KB to the heap, heap floors defer starts, and heap-starved reader
-  builds shed the stack. `slim` builds compile the capability out entirely
-  (zero flash/RAM).
+- Built on upstream's Bluetooth page turner (`lib/BlePageTurner`) and the
+  FreeInk SDK's `BleKeyboardHost` (NimBLE central, enabled via
+  `FREEINK_CAP_BLE_HID_HOST`). The page turner owns the radio: pairing, bonds,
+  reconnect, the reader button tables, the heap rules and the stop before a
+  chapter build, Wi-Fi and sleep.
+- **Bluetooth Keyboard** (Settings → Connectivity → Bluetooth Page Turner →
+  Bluetooth Keyboard): with it on, the radio also runs on the screens outside
+  the reader, while Wi-Fi is off, so the chosen remote or keyboard drives home,
+  browser, settings and text fields. See
+  [docs/bluetooth-keyboard.md](docs/bluetooth-keyboard.md). `--no-bluetooth`
+  builds compile the capability out entirely (zero flash/RAM).
 - **Keyboard layouts**: text entry resolves HID usages against a selectable
   layout table (`src/BleKeyboardLayouts.cpp`, 15 layouts, AltGr levels, Caps
   Lock tracking) instead of the SDK's fixed US map. Tables are `constexpr`
   overrides on a parent layout, live in flash, and cost no RAM whether or not
   they are selected; a new layout is one table plus one name string.
-- **Hide on-screen keyboard**: an option in the Bluetooth menu that hides the
+- **Hide on-screen keyboard**: an option in the Bluetooth Keyboard menu that hides the
   on-screen keys in every text field while a keyboard is connected (Enter/Esc
   and the front buttons confirm/cancel; the keys return when it disconnects).
 - **Keyboard-first additions on top of upstream**: a default navigation map
@@ -167,7 +161,9 @@ only one compiled in the selector disappears and that source is used.
   keyboard, full typing with a BLE keyboard (Enter/Backspace/arrows/Ctrl+S/
   Escape), new-file creation from the picker, crash-safe atomic saves (temp +
   rename, the `ProgressFile` pattern, with the temp dropped on any failure), and
-  TxtReader page-cache invalidation so edits show up correctly in the reader.
+  removal of the reader's TXT cache (the converted HTML, the sections and
+  `book.bin`; the reading progress stays) so edits show up correctly in the
+  reader.
 - The document lives in RAM as per-line strings (no single large block), gated on
   **file size (32 KB)**, **line count (1200)**, free heap *and* largest-free-block.
   The line-count gate is load-bearing: the line vector needs one contiguous

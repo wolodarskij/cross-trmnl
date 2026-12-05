@@ -5,9 +5,11 @@
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
+#include <HiddenItems.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <Utf8.h>
+#include <Xtc.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -23,7 +25,11 @@ constexpr char INDEX_PATH[] = "/.crosspoint/library.idx";
 constexpr char NEW_PATH[] = "/.crosspoint/library.new";
 constexpr char BACKUP_PATH[] = "/.crosspoint/library.bak";
 constexpr char STAGE_PATH[] = "/.crosspoint/library.stage";
+constexpr char DIRTY_PATH[] = "/.crosspoint/library.dirty";
 constexpr char CACHE_DIR[] = "/.crosspoint";
+// Sticky fallback when the marker could not be persisted (card unavailable at
+// write time): callers must still see the index as stale until a rebuild clears it.
+bool dirtyInMemory = false;
 constexpr size_t LIBRARY_IO_BUFFER_SIZE = 4096;
 
 // Matches lib/FileIndex's buffer so a name this walk accepts is one the file
@@ -174,15 +180,51 @@ bool installNewIndex() {
   return true;
 }
 
-bool isBookName(const std::string& name) {
-  return FsHelpers::checkFileExtension(name, ".epub") || FsHelpers::checkFileExtension(name, ".txt") ||
-         FsHelpers::checkFileExtension(name, ".md") || FsHelpers::checkFileExtension(name, ".xtc");
+void clearLibraryIndexDirty() {
+  dirtyInMemory = false;
+  if (Storage.exists(DIRTY_PATH) && !Storage.remove(DIRTY_PATH)) {
+    LOG_ERR("LIBIDX", "cannot clear dirty marker");
+  }
 }
 
-// macOS AppleDouble sidecars and hidden entries. The file browser already hides
-// these (FileBrowserActivity isMacOSMetadataEntry); the shelf must agree, or a
-// card written on a Mac shows every book twice.
-bool isHiddenOrSidecar(const char* name) { return name[0] == '.'; }
+bool isHiddenOrSidecar(const std::string_view name) {
+  if (!name.empty() && name.front() == '.') return true;
+  for (const auto* item : FsHelpers::HIDDEN_ITEMS) {
+    if (name == item) return true;
+  }
+  return false;
+}
+
+std::string_view normalizeLibraryRootAliases(std::string_view path) {
+  // Ignore leading separators and "." components, but leave named components intact.
+  while (!path.empty()) {
+    const size_t slash = path.find('/');
+    const std::string_view name = path.substr(0, slash);
+    if (!name.empty() && name != ".") break;
+    if (slash == std::string_view::npos) return {};
+    path.remove_prefix(slash + 1);
+  }
+  return path;
+}
+
+// ASCII case-insensitive match against an already lower-case name (FAT names
+// are case-insensitive).
+bool equalsLowerAscii(const std::string_view name, const std::string_view lower) {
+  return std::equal(name.begin(), name.end(), lower.begin(), lower.end(), [](const char a, const char b) {
+    return (a >= 'A' && a <= 'Z' ? static_cast<char>(a + ('a' - 'A')) : a) == b;
+  });
+}
+
+bool isLibrarySkipped(const std::string_view path, bool isNormalizedPath = false) {
+  // Library-only exclusions: these directories must remain accessible in file managers.
+  constexpr std::string_view ROOTS[] = {"fonts", "dictionaries", "plugins", "sleep", "sleep-overlay"};
+  const std::string_view relativePath = isNormalizedPath ? path : normalizeLibraryRootAliases(path);
+  const std::string_view name = relativePath.substr(0, relativePath.find('/'));
+  for (const auto root : ROOTS) {
+    if (equalsLowerAscii(name, root)) return true;
+  }
+  return false;
+}
 
 std::string stemOf(const std::string& name) {
   const size_t dot = name.find_last_of('.');
@@ -294,7 +336,8 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
   entry.pathHash = clixPathHash(fullPath.data(), fullPath.size());
   const int priorIndex = findPrior(st, entry.pathHash);
 
-  const bool extractionExpected = st.readMetadata && FsHelpers::hasEpubExtension(name);
+  const bool isXtc = FsHelpers::hasXtcExtension(name);
+  const bool extractionExpected = st.readMetadata && (FsHelpers::hasEpubExtension(name) || isXtc);
   const uint8_t expectedStatus = extractionExpected ? CLIX_METADATA_EXTRACTED : CLIX_METADATA_NOT_ATTEMPTED;
   bool reuseMetadata = false;
   ClixRecord priorRecord{};
@@ -334,9 +377,22 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
   // builds spine, TOC, CSS, cover, or section caches during the library walk.
   if (!reuseMetadata && extractionExpected) {
     st.stats->parsed++;
-    Epub epub(fullPath, CACHE_DIR);
     std::string bookTitle;
-    if (epub.loadMetadata(bookTitle, author)) {
+    bool loaded = false;
+    if (isXtc) {
+      // XTC/XTCH carry title and author in their own header block; load() reads that and the
+      // page table header, and writes no cache.
+      Xtc xtc(fullPath, CACHE_DIR);
+      loaded = xtc.load();
+      if (loaded) {
+        bookTitle = xtc.getTitle();
+        author = xtc.getAuthor();
+      }
+    } else {
+      Epub epub(fullPath, CACHE_DIR);
+      loaded = epub.loadMetadata(bookTitle, author);
+    }
+    if (loaded) {
       entry.record.metadataStatus = CLIX_METADATA_EXTRACTED;
       if (!bookTitle.empty()) {
         title = std::move(bookTitle);
@@ -361,7 +417,7 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
 
   // An absent author is a fact, not a gap to fill: the row joins the Unknown
   // group rather than borrowing a name from its surroundings.
-  const std::string folded = reuseMetadata ? std::string() : fold(title, true);
+  const std::string folded = reuseMetadata ? std::string() : fold(title);
   const std::string key = reuseMetadata ? std::string() : authorKey(author);
 
   entry.record.fileSize = fileSize;
@@ -413,18 +469,9 @@ struct DedupFrame {
   ~DedupFrame() { state.activeDedupCount = base; }
 };
 
-void walk(WalkState& st, const std::string& path, const int depth) {
-  if (st.failed || depth > LIBRARY_MAX_DEPTH || st.books >= CLIX_MAX_RECORDS) return;
-
+void walk(WalkState& st, HalFile& dir, const std::string& path, const int depth) {
   const uint16_t dedupBase = st.activeDedupCount;
   const DedupFrame dedupFrame{st, dedupBase};
-
-  HalFile dir = Storage.open(path.c_str());
-  if (!dir || !dir.isDirectory()) {
-    if (dir) dir.close();
-    return;
-  }
-  dir.rewindDirectory();
 
   // Identities already staged from THIS directory. A damaged FAT can enumerate
   // the same entry twice; the second one would be a phantom book the user cannot
@@ -456,27 +503,27 @@ void walk(WalkState& st, const std::string& path, const int depth) {
     const bool isDir = entry.isDirectory();
     const uint32_t size = isDir ? 0 : static_cast<uint32_t>(entry.fileSize());
     const uint32_t modificationTime = isDir ? 0 : entry.modificationTime();
-    entry.close();
+    if (!isDir) entry.close();
 
     if (st.nameBuf[0] == '\0' || isHiddenOrSidecar(st.nameBuf)) continue;
     const std::string name(st.nameBuf);
 
     if (isDir) {
-      const size_t resumePosition = dir.position();
-      dir.close();
-      walk(st, joinLibraryPath(path, name), depth + 1);
-      if (st.failed || st.books >= CLIX_MAX_RECORDS) return;
-
-      dir = Storage.open(path.c_str());
-      if (!dir || !dir.isDirectory() || !dir.seekSet(resumePosition)) {
-        if (dir) dir.close();
-        LOG_ERR("LIBIDX", "cannot resume directory %s at %u", path.c_str(), static_cast<unsigned>(resumePosition));
-        st.failed = true;
-        return;
+      if (depth >= LIBRARY_MAX_DEPTH) continue;
+      const std::string childPath = joinLibraryPath(path, name);
+      if (isLibrarySkipped(childPath)) continue;
+      // SdFat trims these characters during path lookup. Scan the directory
+      // that the stored book paths will open.
+      if (name.front() == ' ' || name.back() == ' ' || name.back() == '.') {
+        entry.close();
+        entry = Storage.open(childPath.c_str());
+        if (!entry || !entry.isDirectory()) continue;
       }
+      walk(st, entry, childPath, depth + 1);
+      if (st.failed || st.books >= CLIX_MAX_RECORDS) break;
       continue;
     }
-    if (!isBookName(name)) continue;
+    if (!isLibraryBookFile(name)) continue;
 
     // A zero-length book is a dangling directory entry: the name enumerates but
     // the contents do not exist. Counted rather than silently dropped.
@@ -532,7 +579,6 @@ void walk(WalkState& st, const std::string& path, const int depth) {
     }
     if (!stageRecord(st, name, size, myFolderId, joinLibraryPath(path, name), modificationTime)) break;
   }
-  dir.close();
 }
 
 // Shared by the offset and write passes so the name-blob layout has one source of
@@ -943,6 +989,12 @@ bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order
     return readStageAt(static_cast<uint64_t>(stagingIndex) * STAGE_STRIDE, &dest, STAGE_STRIDE);
   };
 
+  const auto canonicalEntry = [&](const uint16_t titlePosition) -> const StagedEntry* {
+    const uint16_t from = canonicalFrom ? canonicalFrom[titlePosition] : titlePosition;
+    if (from == titlePosition) return &entry;
+    return fetch(order[from], canonical) ? &canonical : nullptr;
+  };
+
   uint32_t nameCursor = 0;
   for (uint16_t i = 0; i < n; i++) {
     serviceBuilder(serviceUnits);
@@ -951,9 +1003,9 @@ bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order
     // The blob holds the path hash, basename, chosen author spelling, title, and
     // source author spelling used by later rebuilds.
     // Keeping them adjacent means no second offset has to live in the record.
-    const uint16_t from = canonicalFrom ? canonicalFrom[i] : i;
-    if (!fetch(order[from], canonical)) break;
-    nameCursor += blobBytesFor(entry, canonical);
+    const auto* chosen = canonicalEntry(i);
+    if (!chosen) break;
+    nameCursor += blobBytesFor(entry, *chosen);
     if (resolvedFirstSeen) entry.record.firstSeen = resolvedFirstSeen[order[i]];
     put(&entry.record, sizeof(ClixRecord));
   }
@@ -978,15 +1030,15 @@ bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order
     put(&entry.pathHash, sizeof(entry.pathHash));
     put(entry.name, entry.record.nameLen);
 
-    const uint16_t from = canonicalFrom ? canonicalFrom[i] : i;
-    if (!fetch(order[from], canonical)) break;
-    put(&canonical.authorLen, 1);
-    if (canonical.authorLen > 0) put(canonical.author, canonical.authorLen);
+    const auto* chosen = canonicalEntry(i);
+    if (!chosen) break;
+    put(&chosen->authorLen, 1);
+    if (chosen->authorLen > 0) put(chosen->author, chosen->authorLen);
     put(&entry.titleLen, 1);
     if (entry.titleLen > 0) put(entry.title, entry.titleLen);
     put(&entry.authorLen, 1);
     if (entry.authorLen > 0) put(entry.author, entry.authorLen);
-    blobWritten += blobBytesFor(entry, canonical);
+    blobWritten += blobBytesFor(entry, *chosen);
   }
   header.nameLen = blobWritten;
   header.selfSize = header.nameStart + blobWritten;
@@ -1032,10 +1084,50 @@ bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order
 
 const char* libraryIndexPath() { return INDEX_PATH; }
 
+bool isLibraryBookFile(const std::string_view path) {
+  // Match the walk's exclusions in every path component. A lone "." names the folder itself.
+  const std::string_view relativePath = normalizeLibraryRootAliases(path);
+  if (isLibrarySkipped(relativePath, true)) return false;
+  size_t start = 0;
+  while (start < relativePath.size()) {
+    const size_t slash = relativePath.find('/', start);
+    const std::string_view name = relativePath.substr(start, slash - start);
+    if (name != "." && isHiddenOrSidecar(name)) return false;
+    if (slash == std::string_view::npos) {
+      // Firmware-written text files are not books. They stay reachable from
+      // the file browser.
+      if (equalsLowerAscii(name, "my clippings.txt") || equalsLowerAscii(name, "crash_report.txt")) return false;
+      break;
+    }
+    start = slash + 1;
+  }
+  return FsHelpers::checkFileExtension(path, ".epub") || FsHelpers::checkFileExtension(path, ".txt") ||
+         FsHelpers::checkFileExtension(path, ".md") || FsHelpers::hasXtcExtension(path);
+}
+
+bool markLibraryIndexDirty() {
+  if (Storage.exists(DIRTY_PATH)) return true;
+  if (!Storage.exists(CACHE_DIR) && !Storage.mkdir(CACHE_DIR)) {
+    LOG_ERR("LIBIDX", "cannot create cache directory for dirty marker");
+    dirtyInMemory = true;  // not persisted: stay dirty until the next rebuild
+    return true;
+  }
+  HalFile marker;
+  if (!Storage.openFileForWrite("LIBIDX", DIRTY_PATH, marker)) {
+    LOG_ERR("LIBIDX", "cannot create dirty marker");
+    dirtyInMemory = true;
+    return true;
+  }
+  return true;
+}
+
+bool isLibraryIndexDirty() { return dirtyInMemory || Storage.exists(DIRTY_PATH); }
+
 bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readMetadata) {
   const uint32_t startMs = millis();
   uint32_t serviceUnits = 0;
   stats = BuildStats{};
+  if (rootPath[0] != '\0' && normalizeLibraryRootAliases(rootPath).empty()) rootPath = "/";
 
   Storage.mkdir(CACHE_DIR);
   if (!recoverInterruptedInstall()) return false;
@@ -1128,7 +1220,10 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
   {
     serialization::BufferedFileWriter stageOut(st.stage, LIBRARY_IO_BUFFER_SIZE);
     st.stageOut = &stageOut;
-    walk(st, rootPath, 0);
+    if (!isLibrarySkipped(rootPath)) {
+      HalFile root = Storage.open(rootPath);
+      if (root && root.isDirectory()) walk(st, root, rootPath, 0);
+    }
     st.stageOut = nullptr;
     stageFlushed = stageOut.flush();
   }
@@ -1160,6 +1255,7 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
     LOG_INF("LIBIDX", "unchanged: %u reused, %u parsed, no replacement, %ums",
             static_cast<unsigned>(stats.metadataReused), static_cast<unsigned>(stats.parsed),
             static_cast<unsigned>(stats.walkMs));
+    clearLibraryIndexDirty();
     return true;
   }
 
@@ -1342,6 +1438,7 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
           static_cast<unsigned>(stats.parsed), static_cast<unsigned>(stats.metadataReused),
           static_cast<unsigned>(stats.indexReplaced), static_cast<unsigned>(stats.duplicatesDropped),
           static_cast<unsigned>(stats.unreadableSkipped), static_cast<unsigned>(stats.walkMs));
+  if (ok) clearLibraryIndexDirty();
   return ok;
 }
 
