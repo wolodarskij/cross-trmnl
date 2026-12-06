@@ -29,7 +29,8 @@ enum class HomeMenuItem {
   SCRIPTS,
   TEXT_EDITOR,
   TASKS,
-  SETTINGS_MENU
+  SETTINGS_MENU,
+  ORIENTATION
 };
 
 /**

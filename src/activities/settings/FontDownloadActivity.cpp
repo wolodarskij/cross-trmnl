@@ -854,8 +854,8 @@ void FontDownloadActivity::activateSelected() {
 void FontDownloadActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints.
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+  screen.setContentMarginFromScreen(
+      UITheme::getInstance().getSafeInsets(renderer, metrics.topPadding + metrics.headerHeight));
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   if (state_ == FAMILY_LIST && filteredIndices_.empty()) {
@@ -1004,7 +1004,6 @@ std::string FontDownloadActivity::formatSize(size_t bytes) {
 
 void FontDownloadActivity::drawChrome() {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
 
   const char* headerSubtitle = nullptr;
   if (state_ == FAMILY_LIST && hasGroupScreen()) {
@@ -1013,8 +1012,7 @@ void FontDownloadActivity::drawChrome() {
                          ? str(scriptGroupLabels_[scriptGroupIndex])
                          : tr(STR_ALL_FONTS);
   }
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_FONT_BROWSER),
-                 headerSubtitle);
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), tr(STR_FONT_BROWSER), headerSubtitle);
 }
 
 void FontDownloadActivity::drawFooter() {
@@ -1040,7 +1038,7 @@ void FontDownloadActivity::render(RenderLock&& lock) {
   }
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const auto pageHeight = renderer.getScreenHeight();
   const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   const auto centerY = (pageHeight - lineHeight) / 2;
@@ -1062,10 +1060,10 @@ void FontDownloadActivity::render(RenderLock&& lock) {
     }
 
     int barY = centerY + metrics.verticalSpacing;
-    GUI.drawProgressBar(
-        renderer,
-        Rect{metrics.contentSidePadding, barY, pageWidth - metrics.contentSidePadding * 2, metrics.progressBarHeight},
-        static_cast<int>(progress * 100), 100);
+    GUI.drawProgressBar(renderer,
+                        Rect{safe.x + metrics.contentSidePadding, barY, safe.width - metrics.contentSidePadding * 2,
+                             metrics.progressBarHeight},
+                        static_cast<int>(progress * 100), 100);
 
     const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

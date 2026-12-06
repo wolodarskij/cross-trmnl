@@ -193,9 +193,8 @@ class MappedInputManager {
   HalGPIO& gpio;
   // Logical-to-physical button mapping depends on what the user is actually looking at: when the
   // screen is rendered rotated, the directional buttons must flip to match. The renderer is the only
-  // authority on the *live* orientation (the reader rotates it and restores portrait on exit), so we
-  // read it here instead of CrossPointSettings.orientation, which is just the persisted reader
-  // preference and stays "rotated" even while portrait UI like home/settings is on screen.
+  // authority on the *live* orientation, so we read it here instead of CrossPointSettings.orientation:
+  // the XTC reader and the reader menu's preview render in an orientation other than the saved one.
   const GfxRenderer& renderer;
 
   Button mapScreenDirection(Button button) const;

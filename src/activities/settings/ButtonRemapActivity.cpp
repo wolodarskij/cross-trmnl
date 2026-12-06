@@ -126,32 +126,33 @@ void ButtonRemapActivity::render(RenderLock&&) {
   };
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int pageWidth = safe.width;
 
   renderer.clearScreen();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_REMAP_FRONT_BUTTONS));
-  GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), tr(STR_REMAP_FRONT_BUTTONS));
+  GUI.drawSubHeader(renderer,
+                    Rect{safe.x, safe.y + metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
                     tr(STR_REMAP_PROMPT));
 
-  int topOffset = metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight + metrics.verticalSpacing;
+  const int topOffset =
+      safe.y + metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight + metrics.verticalSpacing;
   renderUi();
 
   // Temporary warning banner for duplicates.
   if (!errorMessage.empty()) {
-    GUI.drawHelpText(renderer,
-                     Rect{0, pageHeight - metrics.buttonHintsHeight - metrics.contentSidePadding - 15, pageWidth, 20},
+    GUI.drawHelpText(renderer, Rect{safe.x, safe.y + safe.height - metrics.contentSidePadding - 15, pageWidth, 20},
                      errorMessage.c_str());
   }
 
   // Provide side button actions at the bottom of the screen (split across two lines).
   GUI.drawHelpText(renderer,
-                   Rect{0, topOffset + 4 * metrics.listRowHeight + 4 * metrics.verticalSpacing, pageWidth, 20},
+                   Rect{safe.x, topOffset + 4 * metrics.listRowHeight + 4 * metrics.verticalSpacing, pageWidth, 20},
                    tr(STR_REMAP_RESET_HINT));
-  GUI.drawHelpText(renderer,
-                   Rect{0, topOffset + 4 * metrics.listRowHeight + 5 * metrics.verticalSpacing + 20, pageWidth, 20},
-                   tr(STR_REMAP_CANCEL_HINT));
+  GUI.drawHelpText(
+      renderer, Rect{safe.x, topOffset + 4 * metrics.listRowHeight + 5 * metrics.verticalSpacing + 20, pageWidth, 20},
+      tr(STR_REMAP_CANCEL_HINT));
 
   const auto buttons = MappedInputManager::frontButtonsInPhysicalOrder();
   GUI.drawButtonHints(renderer, labelForHardware(buttons[0]), labelForHardware(buttons[1]),

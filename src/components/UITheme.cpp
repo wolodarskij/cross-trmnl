@@ -139,6 +139,14 @@ Rect UITheme::getHeaderRect(const GfxRenderer& renderer, bool hasFrontButtonHint
               safe.width + renderer.getScreenWidth() - content.width, metrics.headerHeight};
 }
 
+freeink::ui::Insets UITheme::getSafeInsets(const GfxRenderer& renderer, const int headerBand, const int extraBottom) {
+  const Rect safe = getScreenSafeArea(renderer, true);
+  return freeink::ui::Insets{static_cast<int16_t>(safe.y + headerBand),
+                             static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
+                             static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + extraBottom),
+                             static_cast<int16_t>(safe.x)};
+}
+
 std::string UITheme::getCoverThumbPath(std::string coverBmpPath, int coverHeight) {
   size_t pos = coverBmpPath.find("[HEIGHT]", 0);
   if (pos != std::string::npos) {

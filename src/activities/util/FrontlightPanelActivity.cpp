@@ -13,11 +13,13 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "activities/ActivityManager.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/icons/customListIcons.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/readerToolbarIcons.h"
+#include "util/ScreenOrientation.h"
 #include "util/SlideSwitch.h"
 
 namespace fui = freeink::ui;
@@ -105,6 +107,9 @@ void FrontlightPanelActivity::persistLightSettings() {
 
 void FrontlightPanelActivity::onExit() {
   persistLightSettings();
+  // The reader turns the screen itself on its next loop(); every other screen
+  // takes the orientation tile's choice here.
+  if (!activityManager.isReaderActivity()) ScreenOrientation::apply(renderer);
   Activity::onExit();
 }
 
@@ -160,11 +165,11 @@ void FrontlightPanelActivity::runTile(const int idx) {
       renderer.promoteNextRefresh(HalDisplay::FULL_REFRESH);
       close();
       break;
-    case 2:  // Cycle the reading orientation
-      SETTINGS.orientation = static_cast<uint8_t>((SETTINGS.orientation + 1) % CrossPointSettings::ORIENTATION_COUNT);
+    case 2:  // Cycle the screen orientation
+      SETTINGS.orientation = ScreenOrientation::next(SETTINGS.orientation);
       SETTINGS.saveToFile();
-      // Only the setting changes: turning the renderer cropped the portrait-only
-      // screens the panel opens over. The reader reflows on its next loop().
+      // Only the setting changes while the panel is open; the screen turns when
+      // the panel closes (onExit) or, in the reader, on its next loop().
       requestUpdate();
       break;
     case 3:  // Touch reader controls (for reading with the palm on the glass)
@@ -371,9 +376,9 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
     const int16_t bandH = std::max<int16_t>(static_cast<int16_t>(metrics.batteryHeight),
                                             screen.target().lineHeight(theme.smallText.font));
     screen.takeTop(bandH, theme.spaceMd);
-    UITheme::getInstance().getTheme().BaseTheme::drawHeader(
-        renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.homeTopPadding - metrics.topPadding},
-        nullptr);
+    Rect band = UITheme::getInstance().getHeaderRect(renderer, true);
+    band.height = metrics.homeTopPadding - metrics.topPadding;
+    UITheme::getInstance().getTheme().BaseTheme::drawHeader(renderer, band, nullptr);
   }
 
   if (Frontlight.present()) {

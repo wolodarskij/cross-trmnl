@@ -59,7 +59,9 @@ bool XtcReaderActivity::handleFormatInput() {
   return false;
 }
 
-void XtcReaderActivity::applyInitialOrientation() { renderer.setOrientation(GfxRenderer::Orientation::Portrait); }
+// XTC pages are pre-rendered for portrait: Portrait, or Portrait 180° when that
+// is the screen orientation.
+void XtcReaderActivity::applyInitialOrientation() { renderer.setOrientation(ScreenOrientation::forImage(false)); }
 
 void XtcReaderActivity::renderBook() {
   if (!xtc) {

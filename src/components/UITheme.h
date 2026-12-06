@@ -1,6 +1,7 @@
 #pragma once
 
 #include <EpdFontFamily.h>
+#include <FreeInkUICore.h>
 
 #include <functional>
 #include <memory>
@@ -34,6 +35,10 @@ class UITheme {
   // clear of the button hints but NOT inset for the bezel, since the header band
   // applies the board's viewable insets itself.
   Rect getHeaderRect(const GfxRenderer& renderer, bool hasFrontButtonHints = false, bool hasSideButtonHints = false);
+  // UiScreen content margins for a screen laid out in getScreenSafeArea(renderer, true):
+  // headerBand above the content, extraBottom below it, the button hints on
+  // whichever side they sit in the current orientation.
+  freeink::ui::Insets getSafeInsets(const GfxRenderer& renderer, int headerBand, int extraBottom = 0);
   static void drawCenteredText(const GfxRenderer& renderer, Rect screen, int fontId, int y, const char* text,
                                bool black = true, EpdFontFamily::Style style = EpdFontFamily::REGULAR);
   // Wraps only overflowing text, then aligns the complete line block within bounds.

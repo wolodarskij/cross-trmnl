@@ -24,6 +24,7 @@
 #include "components/icons/hotspot.h"
 #include "components/icons/library.h"
 #include "components/icons/recent.h"
+#include "components/icons/rotate.h"
 #include "components/icons/script.h"
 #include "components/icons/settings2.h"
 #include "components/icons/tasks.h"
@@ -71,6 +72,8 @@ const uint8_t* iconForName(UIIcon icon) {
       return TasksIcon;
     case UIIcon::Editor:
       return EditorIcon;
+    case UIIcon::Rotate:
+      return RotateIcon;
     default:
       return nullptr;
   }
@@ -124,8 +127,7 @@ void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
     return;
   }
 
-  const GfxRenderer::Orientation orig_orientation = renderer.getOrientation();
-  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  renderer.setDrawOrientation(GfxRenderer::Orientation::Portrait);
 
   const int pageHeight = renderer.getScreenHeight();
   constexpr int buttonWidth = 80;
@@ -160,7 +162,7 @@ void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
     }
   }
 
-  renderer.setOrientation(orig_orientation);
+  renderer.setDrawOrientation(renderer.getOrientation());
 }
 
 void LyraTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const {

@@ -305,7 +305,7 @@ size_t TextEditorActivity::nextCharEnd(const std::string& line, size_t pos) {
 
 int TextEditorActivity::viewportWidth() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  return renderer.getScreenWidth() - metrics.contentSidePadding * 2;
+  return UITheme::getInstance().getScreenSafeArea(renderer, true).width - metrics.contentSidePadding * 2;
 }
 
 void TextEditorActivity::wrapStarts(const std::string& line, std::vector<size_t>& outStarts) const {
@@ -369,9 +369,8 @@ int TextEditorActivity::caretVisualRow() const {
 
 int TextEditorActivity::rowsPerPage() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const int contentTop = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
-  const int contentHeight =
-      renderer.getScreenHeight() - contentTop - metrics.buttonHintsHeight - metrics.verticalSpacing;
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int contentHeight = safe.height - metrics.topPadding - metrics.headerHeight - 2 * metrics.verticalSpacing;
   const int lineHeight = renderer.getLineHeight(kEditorFontId);
   const int rows = lineHeight > 0 ? contentHeight / lineHeight : 1;
   return rows > 0 ? rows : 1;
@@ -883,7 +882,6 @@ void TextEditorActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const int pageWidth = renderer.getScreenWidth();
   const int pageHeight = renderer.getScreenHeight();
 
   if (loadError != LoadError::None) {
@@ -891,7 +889,7 @@ void TextEditorActivity::render(RenderLock&&) {
                       : loadError == LoadError::TooManyLines ? tr(STR_EDITOR_TOO_MANY_LINES)
                       : loadError == LoadError::NoHeap       ? tr(STR_EDITOR_NO_HEAP)
                                                              : tr(STR_EDITOR_LOAD_FAILED);
-    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, fileName.c_str());
+    GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), fileName.c_str());
     renderer.drawCenteredText(UI_12_FONT_ID, pageHeight / 2 - renderer.getLineHeight(UI_12_FONT_ID), msg);
     char detail[64];
     detail[0] = '\0';
@@ -913,12 +911,13 @@ void TextEditorActivity::render(RenderLock&&) {
   // Header: filename, with a dirty marker.
   std::string title = fileName;
   if (dirty) title += " *";
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title.c_str());
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), title.c_str());
 
-  const int contentTop = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
-  const int contentBottom = pageHeight - metrics.buttonHintsHeight - metrics.verticalSpacing;
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int contentTop = safe.y + metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
+  const int contentBottom = safe.y + safe.height - metrics.verticalSpacing;
   const int lineHeight = renderer.getLineHeight(kEditorFontId);
-  const int x0 = metrics.contentSidePadding;
+  const int x0 = safe.x + metrics.contentSidePadding;
 
   int y = contentTop;
   // contentReady guards against rendering while onEnter() is still filling `lines`
@@ -950,7 +949,7 @@ void TextEditorActivity::render(RenderLock&&) {
 
   // Transient status ("Saved" / "Editor full"), above the hints.
   if (!banner.empty()) {
-    GUI.drawHelpText(renderer, Rect{0, contentBottom - 20, pageWidth, 20}, banner.c_str());
+    GUI.drawHelpText(renderer, Rect{safe.x, contentBottom - 20, safe.width, 20}, banner.c_str());
   }
 
   const char* confirmLabel = typesDirectly() ? tr(STR_EDITOR_SAVE) : tr(STR_EDIT_BUTTON);

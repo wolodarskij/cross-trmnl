@@ -18,6 +18,7 @@
 #include "ReaderFontSizes.h"
 #include "SdCardFontSystem.h"
 #include "fontIds.h"
+#include "util/ScreenOrientation.h"
 #include "util/ScreenshotUtil.h"
 
 namespace taskrender {
@@ -32,17 +33,17 @@ std::string stampPath(const std::string& listId) {
 }
 
 // A stamp of another version is not trusted. Version 1 (no version field) was
-// also written after renders that dropped glyphs.
-constexpr unsigned kStampVersion = 2;
+// also written after renders that dropped glyphs; version 2 had no orientation.
+constexpr unsigned kStampVersion = 3;
 
-// One line: "<version> <hash> <fontId> <hideDone> <pages>".
-bool readStamp(const std::string& listId, uint32_t& hash, int& fontId, int& hideDone, int& pages) {
+// One line: "<version> <hash> <fontId> <hideDone> <pages> <orientation>".
+bool readStamp(const std::string& listId, uint32_t& hash, int& fontId, int& hideDone, int& pages, int& orientation) {
   char buf[96] = {};
   const size_t got = Storage.readFileToBuffer(stampPath(listId).c_str(), buf, sizeof(buf) - 1);
   if (got == 0) return false;
   unsigned version = 0;
   unsigned long h = 0;
-  if (sscanf(buf, "%u %lu %d %d %d", &version, &h, &fontId, &hideDone, &pages) != 5) return false;
+  if (sscanf(buf, "%u %lu %d %d %d %d", &version, &h, &fontId, &hideDone, &pages, &orientation) != 6) return false;
   if (version != kStampVersion) return false;
   hash = static_cast<uint32_t>(h);
   return true;
@@ -54,12 +55,12 @@ void removeStamp(const std::string& listId) {
 }
 
 void writeStamp(const std::string& listId, const uint32_t hash, const int fontId, const bool hideDone,
-                const size_t pages) {
+                const size_t pages, const int orientation) {
   HalFile f;
   if (!Storage.openFileForWrite("TSK", stampPath(listId), f)) return;
   char buf[96];
-  const int n = snprintf(buf, sizeof(buf), "%u %lu %d %d %u\n", kStampVersion, (unsigned long)hash, fontId,
-                         hideDone ? 1 : 0, (unsigned)pages);
+  const int n = snprintf(buf, sizeof(buf), "%u %lu %d %d %u %d\n", kStampVersion, (unsigned long)hash, fontId,
+                         hideDone ? 1 : 0, (unsigned)pages, orientation);
   if (n > 0) f.write(buf, static_cast<size_t>(n));
   f.flush();
 }
@@ -142,9 +143,12 @@ bool needsRender(const TaskFile& file, const std::string& listId, const int font
   int stampFont = 0;
   int stampHide = 0;
   int stampPages = 0;
-  if (!readStamp(listId, stampHash, stampFont, stampHide, stampPages)) return true;
+  int stampOrientation = 0;
+  if (!readStamp(listId, stampHash, stampFont, stampHide, stampPages, stampOrientation)) return true;
   if (stampPages < 1 || !Storage.exists(pagePath(listId, 1).c_str())) return true;
-  return stampHash != contentHash(file) || stampFont != fontId || stampHide != (hideDone ? 1 : 0);
+  // Pages lay out in the screen orientation.
+  return stampHash != contentHash(file) || stampFont != fontId || stampHide != (hideDone ? 1 : 0) ||
+         stampOrientation != static_cast<int>(ScreenOrientation::toRenderer(SETTINGS.orientation));
 }
 
 size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::string& listId, const int fontId,
@@ -267,7 +271,7 @@ size_t renderToBmps(GfxRenderer& renderer, const TaskFile& file, const std::stri
     return 0;
   }
 
-  writeStamp(listId, contentHash(file), fontId, hideDone, totalPages);
+  writeStamp(listId, contentHash(file), fontId, hideDone, totalPages, static_cast<int>(renderer.getOrientation()));
   LOG_DBG("TSK", "Rendered %u page(s) for %s", (unsigned)totalPages, listId.c_str());
   return totalPages;
 }

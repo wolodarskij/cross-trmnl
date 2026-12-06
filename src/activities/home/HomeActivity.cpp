@@ -15,7 +15,9 @@
 #include <Xtc.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 #include "CrossPointSettings.h"
@@ -24,16 +26,25 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
+#include "activities/RenderLock.h"
 #include "activities/editor/TextEditorActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
+#include "util/ScreenOrientation.h"
+
+namespace {
+// Index = CrossPointSettings::ORIENTATION value.
+constexpr StrId kOrientationLabels[] = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW, StrId::STR_ORIENTATION_INVERTED,
+                                        StrId::STR_LANDSCAPE_CCW};
+static_assert(std::size(kOrientationLabels) == CrossPointSettings::ORIENTATION_COUNT, "orientation labels");
+}  // namespace
 
 int HomeActivity::getMenuItemCount() const {
-  // File Browser, Library, File transfer, Text editor, Settings, plus the
-  // optional Dashboard, Scripts and Tasks entries (Features.h).
-  int count = 5 + (CROSSPOINT_FEATURE_DASHBOARD_ANY ? 1 : 0) + (CROSSPOINT_FEATURE_LUA ? 1 : 0) +
+  // File Browser, Library, File transfer, Text editor, Orientation, Settings,
+  // plus the optional Dashboard, Scripts and Tasks entries (Features.h).
+  int count = 6 + (CROSSPOINT_FEATURE_DASHBOARD_ANY ? 1 : 0) + (CROSSPOINT_FEATURE_LUA ? 1 : 0) +
               (CROSSPOINT_FEATURE_TASKS ? 1 : 0);
   if (!recentBooks.empty()) {
     count += recentBooks.size();
@@ -281,6 +292,7 @@ void HomeActivity::onEnter() {
 
   const auto base = static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+  selectorIndex = std::max(selectorIndex, firstSelectableIndex());
 
   // Trigger first update
   requestUpdate();
@@ -309,6 +321,7 @@ bool HomeActivity::storeCoverBuffer() {
   }
   coverBufferSize = needed;
   coverBufferInverted = display.isInverted();
+  coverBufferOrientation = renderer.getOrientation();
   if (!renderer.copyRegionToBuffer(coverRectX, coverRectY, coverRectW, coverRectH, coverBuffer, coverBufferSize)) {
     free(coverBuffer);
     coverBuffer = nullptr;
@@ -333,8 +346,22 @@ void HomeActivity::freeCoverBuffer() {
 }
 
 void HomeActivity::loop() {
+  if (orientationPopup.isActive()) {
+    orientationPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+    return;
+  }
+  if (handleOrientationShortcut()) return;
+
   const int menuCount = getMenuItemCount();
   const auto& metrics = UITheme::getInstance().getMetrics();
+  const int firstIndex = firstSelectableIndex();
+  if (selectorIndex < firstIndex) selectorIndex = firstIndex;
+  const auto nextSelectable = [firstIndex, menuCount](const int index) {
+    return firstIndex + ButtonNavigator::nextIndex(index - firstIndex, menuCount - firstIndex);
+  };
+  const auto previousSelectable = [firstIndex, menuCount](const int index) {
+    return firstIndex + ButtonNavigator::previousIndex(index - firstIndex, menuCount - firstIndex);
+  };
 
   auto activateSelection = [this] {
     if (selectorIndex < recentBooks.size()) {
@@ -370,6 +397,9 @@ void HomeActivity::loop() {
       case HomeMenuItem::TEXT_EDITOR:
         onTextEditorOpen();
         break;
+      case HomeMenuItem::ORIENTATION:
+        onOrientationOpen();
+        break;
       case HomeMenuItem::SETTINGS_MENU:
         onSettingsOpen();
         break;
@@ -381,25 +411,25 @@ void HomeActivity::loop() {
   // Cover grid home splits navigation by button group (see below); the flat
   // next/previous cycle is for the classic list home only.
   if (!coverGridUi) {
-    buttonNavigator.onNext([this, menuCount] {
-      selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
+    buttonNavigator.onNext([this, &nextSelectable] {
+      selectorIndex = nextSelectable(selectorIndex);
       requestUpdate();
     });
 
-    buttonNavigator.onPrevious([this, menuCount] {
-      selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
+    buttonNavigator.onPrevious([this, &previousSelectable] {
+      selectorIndex = previousSelectable(selectorIndex);
       requestUpdate();
     });
   }
 
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up) {
-    selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
+    selectorIndex = nextSelectable(selectorIndex);
     requestUpdate();
     return;
   }
   if (swipe == MappedInputManager::SwipeDir::Down) {
-    selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
+    selectorIndex = previousSelectable(selectorIndex);
     requestUpdate();
     return;
   }
@@ -453,18 +483,20 @@ void HomeActivity::loop() {
     return;
   }
 
-  // Match the rendered cover grid, which lays tiles inside getContentArea()
-  // (origin content.x + contentSidePadding, span content.width). Using
-  // screen-relative getScreenWidth()/contentSidePadding here offset the touch
-  // targets from the drawn covers by content.x on bezel-inset panels (EEGO A4).
-  const Rect content = UITheme::getInstance().getContentArea(renderer);
+  // Match the rendered cover row, which lays tiles inside the safe area
+  // (origin safe.x + contentSidePadding, span safe.width). Screen-relative
+  // coordinates would offset the touch targets from the drawn covers on
+  // bezel-inset panels (EEGO A4).
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int top = safe.y - UITheme::getInstance().getContentArea(renderer).y;
+  const bool hideCovers = coversHidden();
   const int coverColumnCount = std::max(1, metrics.homeRecentBooksCount);
-  const int recentCount = std::min(static_cast<int>(recentBooks.size()), coverColumnCount);
-  const int coverColumnWidth = (content.width - 2 * metrics.contentSidePadding) / coverColumnCount;
+  const int recentCount = hideCovers ? 0 : std::min(static_cast<int>(recentBooks.size()), coverColumnCount);
+  const int coverColumnWidth = (safe.width - 2 * metrics.contentSidePadding) / coverColumnCount;
   int touchedBook = -1;
-  const auto coverTouch = mappedInput.colTouch(touchedBook, content.x + metrics.contentSidePadding, coverColumnWidth,
-                                               recentCount, metrics.homeTopPadding,
-                                               metrics.homeTopPadding + metrics.homeCoverTileHeight, coverColumnWidth);
+  const auto coverTouch = mappedInput.colTouch(
+      touchedBook, safe.x + metrics.contentSidePadding, coverColumnWidth, recentCount, top + metrics.homeTopPadding,
+      top + metrics.homeTopPadding + metrics.homeCoverTileHeight, coverColumnWidth);
   if (coverTouch != MappedInputManager::RowTouch::None) {
     if (coverTouch == MappedInputManager::RowTouch::Down) {
       if (selectorIndex != touchedBook) {
@@ -479,7 +511,8 @@ void HomeActivity::loop() {
     return;
   }
 
-  const int menuTop = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
+  const int menuTop =
+      top + metrics.homeTopPadding + (hideCovers ? 0 : metrics.homeCoverTileHeight) + metrics.homeMenuTopOffset;
   const int renderedMenuCount =
       menuCount - (metrics.homeContinueReadingInMenu ? 0 : static_cast<int>(recentBooks.size()));
   int menuRow = -1;
@@ -487,7 +520,7 @@ void HomeActivity::loop() {
   // font-derived rows and the touch grid must match the visuals exactly.
   const int menuRowHeight = GUI.getMenuRowHeight(renderer);
   const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,
-                                              0, INT32_MAX, menuRowHeight);
+                                              safe.x, safe.x + safe.width, menuRowHeight);
   if (menuTouch != MappedInputManager::RowTouch::None) {
     const int touchedIndex =
         metrics.homeContinueReadingInMenu ? menuRow : menuRow + static_cast<int>(recentBooks.size());
@@ -510,12 +543,19 @@ void HomeActivity::loop() {
 }
 
 void HomeActivity::render(RenderLock&&) {
+  if (orientationPopup.processRender(renderer, mappedInput)) return;
+
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-  // Content columns clear the bezel insets on rounded panels. The header
-  // self-insets in drawHeader, so only the cover/menu need it here.
-  const Rect content = UITheme::getInstance().getContentArea(renderer);
+  // Content columns clear the bezel insets on rounded panels and the button
+  // hints in every orientation. The header self-insets in drawHeader, so only
+  // the cover/menu need the bezel inset here.
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  // Offset of the safe area below the content top: the hint band in Portrait 180°.
+  const int top = safe.y - UITheme::getInstance().getContentArea(renderer).y;
+  const bool hideCovers = coversHidden();
+  // loop() clamps the selection too; an orientation change under the control
+  // center reaches render() first.
+  const int selectedIndex = std::max(selectorIndex, firstSelectableIndex());
 
   renderer.clearScreen();
   if (coverGridUi) {
@@ -556,39 +596,45 @@ void HomeActivity::render(RenderLock&&) {
   }
   // A cover snapshot from the other output polarity holds the other byte form (night mode keeps images pre-inverted so
   // they stay positive): pasting it back after a theme switch showed the cover as a negative. Redraw it instead.
-  if (coverBufferStored && coverBufferInverted != display.isInverted()) {
+  // A snapshot from another orientation (control center, reader) maps to another place.
+  if (coverBufferStored && (coverBufferInverted != display.isInverted() ||
+                            coverBufferOrientation != renderer.getOrientation() || hideCovers)) {
     freeCoverBuffer();
     coverRendered = false;
   }
-  bool bufferRestored = coverRendered && coverBufferStored && restoreCoverBuffer();
+  bool bufferRestored = !hideCovers && coverRendered && coverBufferStored && restoreCoverBuffer();
 
   // Band spans topPadding..homeTopPadding: the cover tile starts at the fixed
   // homeTopPadding, so the height must shrink by topPadding or the band (and a
   // centered title, e.g. RoundedRaff's book title) sinks into the tile.
   // Home is the stack root: no back button in its header.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding},
+  Rect headerRect = UITheme::getInstance().getHeaderRect(renderer, true);
+  headerRect.height = metrics.homeTopPadding - metrics.topPadding;
+  GUI.drawHeader(renderer, headerRect,
                  metrics.homeContinueReadingInMenu && !recentBooks.empty() ? recentBooks[0].title.c_str() : nullptr,
                  nullptr, false);
 
-  // Record the tile rect so storeCoverBuffer (called from the theme) knows
-  // which sub-region of the framebuffer to snapshot. ~16 KB in Portrait
-  // instead of the 48 KB full framebuffer the previous bind captured.
-  coverRectX = content.x;
-  coverRectY = metrics.homeTopPadding;
-  coverRectW = content.width;
-  coverRectH = metrics.homeCoverTileHeight;
+  if (!hideCovers) {
+    // Record the tile rect so storeCoverBuffer (called from the theme) knows
+    // which sub-region of the framebuffer to snapshot. ~16 KB in Portrait
+    // instead of the 48 KB full framebuffer the previous bind captured.
+    coverRectX = safe.x;
+    coverRectY = top + metrics.homeTopPadding;
+    coverRectW = safe.width;
+    coverRectH = metrics.homeCoverTileHeight;
 
-  GUI.drawRecentBookCover(renderer, Rect{content.x, metrics.homeTopPadding, content.width, metrics.homeCoverTileHeight},
-                          recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
-                          std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
+    GUI.drawRecentBookCover(renderer, Rect{coverRectX, coverRectY, coverRectW, coverRectH}, recentBooks, selectorIndex,
+                            coverRendered, coverBufferStored, bufferRestored,
+                            std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
+  }
 
   // Build menu items dynamically. Order must match menuItemToIndex /
   // indexToMenuItem in the header, and menuIcons must stay index-aligned with
   // menuItems: drawButtonMenu indexes both by row.
   std::vector<const char*> menuItems;
   std::vector<UIIcon> menuIcons;
-  menuItems.reserve(10);
-  menuIcons.reserve(10);
+  menuItems.reserve(12);
+  menuIcons.reserve(12);
   menuItems.push_back(tr(STR_BROWSE_FILES));
   menuIcons.push_back(Folder);
   menuItems.push_back(tr(STR_LIBRARY));
@@ -609,6 +655,10 @@ void HomeActivity::render(RenderLock&&) {
 #endif
   menuItems.push_back(tr(STR_TEXT_EDITOR));
   menuIcons.push_back(Editor);
+  snprintf(orientationLabel, sizeof(orientationLabel), "%s: %s", tr(STR_ORIENTATION),
+           I18N.get(kOrientationLabels[SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT]));
+  menuItems.push_back(orientationLabel);
+  menuIcons.push_back(Rotate);
   menuItems.push_back(tr(STR_SETTINGS_TITLE));
   menuIcons.push_back(Settings);
 
@@ -628,11 +678,12 @@ void HomeActivity::render(RenderLock&&) {
   // old height used headerHeight in place of the cover tile, which handed the
   // themes a rect reaching far below the screen, so they never scrolled and
   // the last rows were simply drawn off-screen.)
-  const int menuTop = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
-  const int menuHeight = pageHeight - menuTop - metrics.buttonHintsHeight - metrics.verticalSpacing;
+  const int menuTop =
+      top + metrics.homeTopPadding + (hideCovers ? 0 : metrics.homeCoverTileHeight) + metrics.homeMenuTopOffset;
+  const int menuHeight = safe.y + safe.height - menuTop - metrics.verticalSpacing;
   GUI.drawButtonMenu(
-      renderer, Rect{content.x, menuTop, content.width, menuHeight}, static_cast<int>(menuItems.size()),
-      metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
+      renderer, Rect{safe.x, menuTop, safe.width, menuHeight}, static_cast<int>(menuItems.size()),
+      metrics.homeContinueReadingInMenu ? selectedIndex : selectedIndex - static_cast<int>(recentBooks.size()),
       [&menuItems](int index) { return std::string(menuItems[index]); },
       [&menuIcons](int index) { return menuIcons[index]; });
 
@@ -643,7 +694,8 @@ void HomeActivity::render(RenderLock&&) {
   renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
 
   firstRenderDone = true;
-  if (!recentsLoaded && !recentsLoading) {
+  // Hidden covers load when the screen turns back to portrait.
+  if (!recentsLoaded && !recentsLoading && !hideCovers) {
     recentsLoading = true;
     const int themeThumbHeight = GUI.homeCoverThumbHeight(renderer);
     loadRecentCovers(themeThumbHeight > 0 ? themeThumbHeight : metrics.homeCoverHeight);
@@ -710,3 +762,61 @@ void HomeActivity::onDashboardOpen() { activityManager.goToDashboard(); }
 void HomeActivity::onScriptsOpen() { activityManager.goToScripts(); }
 
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
+
+void HomeActivity::onOrientationOpen() {
+  orientationPopup.show(StrId::STR_ORIENTATION, kOrientationLabels, static_cast<int>(std::size(kOrientationLabels)),
+                        SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT,
+                        [this](const int index) { changeOrientation(static_cast<uint8_t>(index)); });
+  requestUpdate();
+}
+
+void HomeActivity::changeOrientation(const uint8_t orientation) {
+  {
+    RenderLock lock(*this);
+    if (ScreenOrientation::isCurrent(renderer, orientation)) return;
+    // The cover snapshot holds the old layout. Free it before the settings save.
+    freeCoverBuffer();
+    coverRendered = false;
+    ScreenOrientation::set(renderer, orientation);
+    selectorIndex = std::max(selectorIndex, firstSelectableIndex());
+    // A fast refresh of a new layout leaves ghosts of the old one.
+    renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+  }
+  requestUpdate(true);
+}
+
+bool HomeActivity::handleOrientationShortcut() {
+  using Button = MappedInputManager::Button;
+  const bool rightDown = mappedInput.isPressed(Button::Right) && mappedInput.isPressed(Button::Down);
+  const bool leftUp = mappedInput.isPressed(Button::Left) && mappedInput.isPressed(Button::Up);
+  const bool anyHeld = mappedInput.isPressed(Button::Right) || mappedInput.isPressed(Button::Down) ||
+                       mappedInput.isPressed(Button::Left) || mappedInput.isPressed(Button::Up);
+  if (rightDown || leftUp) {
+    if (!shortcutHeld) {
+      shortcutHeld = true;
+      // Undo the selection move of the first button of the pair.
+      selectorIndex = shortcutAnchorIndex;
+      changeOrientation(rightDown ? ScreenOrientation::next(SETTINGS.orientation)
+                                  : ScreenOrientation::previous(SETTINGS.orientation));
+    }
+    return true;
+  }
+  if (shortcutHeld) {
+    if (anyHeld) return true;
+    shortcutHeld = false;
+    return true;
+  }
+  if (!anyHeld) shortcutAnchorIndex = selectorIndex;
+  return false;
+}
+
+bool HomeActivity::coversHidden() const {
+  const auto orientation = renderer.getOrientation();
+  return !coverGridUi && (orientation == GfxRenderer::Orientation::LandscapeClockwise ||
+                          orientation == GfxRenderer::Orientation::LandscapeCounterClockwise);
+}
+
+int HomeActivity::firstSelectableIndex() const {
+  if (!coversHidden() || UITheme::getInstance().getMetrics().homeContinueReadingInMenu) return 0;
+  return static_cast<int>(recentBooks.size());
+}

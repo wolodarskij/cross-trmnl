@@ -82,13 +82,12 @@ void ScriptBrowserActivity::loop() {
 }
 
 void ScriptBrowserActivity::render(RenderLock&&) {
-  const int w = renderer.getScreenWidth();
   const int h = renderer.getScreenHeight();
 
   renderer.clearScreen();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, w, metrics.headerHeight}, tr(STR_SCRIPTS));
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), tr(STR_SCRIPTS));
 
   if (scripts_.empty()) {
     renderer.drawCenteredText(UI_10_FONT_ID, h / 2 - 12, tr(STR_NO_SCRIPTS));
@@ -99,10 +98,11 @@ void ScriptBrowserActivity::render(RenderLock&&) {
     return;
   }
 
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const int lineH = renderer.getLineHeight(UI_10_FONT_ID) + 6;
-  const int top = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
-  const int footerH = 34;
-  const int perPage = std::max(1, (h - top - footerH) / lineH);
+  const int top = UITheme::getInstance().getScreenSafeArea(renderer, true).y + metrics.topPadding +
+                  metrics.headerHeight + metrics.verticalSpacing;
+  const int perPage = std::max(1, (safe.y + safe.height - top) / lineH);
 
   int start = 0;
   if (sel_ >= perPage) start = sel_ - perPage + 1;
@@ -111,8 +111,8 @@ void ScriptBrowserActivity::render(RenderLock&&) {
     const int idx = start + i;
     const int y = top + i * lineH;
     const bool selected = (idx == sel_);
-    if (selected) renderer.fillRect(4, y - 3, w - 8, lineH, true);
-    renderer.drawText(UI_10_FONT_ID, 14, y, scripts_[idx].c_str(), !selected);
+    if (selected) renderer.fillRect(safe.x + 4, y - 3, safe.width - 8, lineH, true);
+    renderer.drawText(UI_10_FONT_ID, safe.x + 14, y, scripts_[idx].c_str(), !selected);
   }
 
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));

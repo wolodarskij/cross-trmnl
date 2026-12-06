@@ -151,7 +151,8 @@ enum UIIcon {
   Dashboard,
   Script,
   Tasks,
-  Editor
+  Editor,
+  Rotate
 };
 
 // Default theme implementation (Classic Theme)

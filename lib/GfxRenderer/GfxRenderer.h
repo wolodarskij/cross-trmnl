@@ -52,7 +52,8 @@ class GfxRenderer {
   RenderMode renderMode;
   mutable bool absoluteGrayPlanes = false;
   bool ditherImagesInBw = false;
-  Orientation orientation;
+  Orientation orientation;        // drawing transform
+  Orientation screenOrientation;  // what getOrientation() reports
   bool fadingFix;
   uint8_t* frameBuffer = nullptr;
   uint32_t frameBufferLoans = 0;
@@ -144,7 +145,7 @@ class GfxRenderer {
 
  public:
   explicit GfxRenderer(HalDisplay& halDisplay)
-      : display(halDisplay), renderMode(BW), orientation(Portrait), fadingFix(false) {}
+      : display(halDisplay), renderMode(BW), orientation(Portrait), screenOrientation(Portrait), fadingFix(false) {}
   ~GfxRenderer() { freeBwBufferChunks(); }
 
   // Setup
@@ -218,8 +219,15 @@ class GfxRenderer {
                              bool includeSmallCaps = false) const;
 
   // Orientation control (affects logical width/height and coordinate transforms)
-  void setOrientation(const Orientation o) { orientation = o; }
-  Orientation getOrientation() const { return orientation; }
+  void setOrientation(const Orientation o) {
+    orientation = o;
+    screenOrientation = o;
+  }
+  // Changes only the drawing transform, for a short draw in another orientation
+  // such as the button hints. getOrientation() keeps the screen orientation:
+  // the loop task reads it for input mapping while the render task draws.
+  void setDrawOrientation(const Orientation o) { orientation = o; }
+  Orientation getOrientation() const { return screenOrientation; }
 
   // Fading fix control
   void setFadingFix(const bool enabled) { fadingFix = enabled; }

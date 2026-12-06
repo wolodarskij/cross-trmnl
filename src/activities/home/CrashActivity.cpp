@@ -30,16 +30,16 @@ void CrashActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto contentWidth = pageWidth - 2 * metrics.contentSidePadding;
-  const auto x = metrics.contentSidePadding;
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const auto contentWidth = safe.width - 2 * metrics.contentSidePadding;
+  const auto x = safe.x + metrics.contentSidePadding;
   const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
 
   // Crash report is a dead end, not a pushed screen: no back button.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CRASH_TITLE), nullptr,
-                 false);
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), tr(STR_CRASH_TITLE), nullptr, false);
 
-  int y = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
+  int y = UITheme::getInstance().getScreenSafeArea(renderer, true).y + metrics.topPadding + metrics.headerHeight +
+          metrics.verticalSpacing;
 
   auto descLines = renderer.wrappedText(UI_10_FONT_ID, tr(STR_CRASH_DESCRIPTION), contentWidth, 10);
   for (const auto& line : descLines) {

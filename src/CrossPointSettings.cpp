@@ -91,6 +91,8 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   };
   forEachBaseSetting(visit);
 
+  // Marks files saved after "Orient Front Buttons" became on by default.
+  doc["frontButtonFollowMigrated"] = 1;
   // Front button remap — managed by RemapFrontButtons sub-activity, not in SettingsList.
   doc["frontButtonBack"] = frontButtonBack;
   doc["frontButtonConfirm"] = frontButtonConfirm;
@@ -219,6 +221,14 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   // Keep landscape swapping opt-in when loading older settings.
   if (doc["sideButtonFollowOrientation"].isNull()) {
     sideButtonFollowOrientation = 0;
+    needsResave = true;
+  }
+
+  // Older files saved "Orient Front Buttons" as Off by default. The front
+  // buttons now follow the screen orientation of every screen, so turn it on
+  // once; a later Off of the user stays.
+  if (doc["frontButtonFollowMigrated"].isNull()) {
+    frontButtonFollowOrientation = 1;
     needsResave = true;
   }
 

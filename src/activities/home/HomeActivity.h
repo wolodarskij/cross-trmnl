@@ -7,6 +7,7 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
+#include "components/OptionPopup.h"
 #include "util/ButtonNavigator.h"
 
 struct Rect;
@@ -35,6 +36,7 @@ class HomeActivity final : public Activity {
   size_t coverBufferSize = 0;      // Bytes allocated to coverBuffer
   // Output polarity the snapshot was taken in (night mode stores images pre-inverted).
   bool coverBufferInverted = false;
+  GfxRenderer::Orientation coverBufferOrientation = GfxRenderer::Orientation::Portrait;
   // Logical rect last passed to drawRecentBookCover. The cover snapshot only
   // needs to cover this region, not the entire framebuffer, so we cache the
   // tile instead of all 48 KB. Set in render() before the call.
@@ -43,6 +45,13 @@ class HomeActivity final : public Activity {
   int coverRectW = 0;
   int coverRectH = 0;
   std::vector<RecentBook> recentBooks;
+  OptionPopup orientationPopup;
+  // Selection before the first button of the orientation shortcut moved it.
+  int shortcutAnchorIndex = 0;
+  // The shortcut fired; its buttons do nothing else until all are released.
+  bool shortcutHeld = false;
+  // Menu row text "<label>: <orientation>"; a member to keep it off the render stack.
+  char orientationLabel[128] = {};
   const HomeMenuItem initialMenuItem;
   const bool cleanInitialRefresh;
 
@@ -73,6 +82,8 @@ class HomeActivity final : public Activity {
 #endif
     if (item == HomeMenuItem::TEXT_EDITOR) return i;
     ++i;
+    if (item == HomeMenuItem::ORIENTATION) return i;
+    ++i;
     if (item == HomeMenuItem::SETTINGS_MENU) return i;
     return 0;
   }
@@ -94,6 +105,7 @@ class HomeActivity final : public Activity {
     if (idx == i++) return HomeMenuItem::TASKS;
 #endif
     if (idx == i++) return HomeMenuItem::TEXT_EDITOR;
+    if (idx == i++) return HomeMenuItem::ORIENTATION;
     if (idx == i) return HomeMenuItem::SETTINGS_MENU;
     return HomeMenuItem::NONE;
   }
@@ -108,6 +120,13 @@ class HomeActivity final : public Activity {
   void onTasksOpen();
   void onTextEditorOpen();
   void onPluginsOpen();
+  void onOrientationOpen();
+  void changeOrientation(uint8_t orientation);
+  bool handleOrientationShortcut();
+  // The list home hides the cover row in landscape and shows only the menu.
+  bool coversHidden() const;
+  // First selectable index: the covers are not selectable while hidden.
+  int firstSelectableIndex() const;
 
   int getMenuItemCount() const;
   bool storeCoverBuffer();    // Store frame buffer for cover image

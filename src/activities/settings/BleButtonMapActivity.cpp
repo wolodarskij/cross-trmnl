@@ -121,17 +121,17 @@ void BleButtonMapActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int pageWidth = safe.width;
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_BT_MAP_BUTTONS));
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), tr(STR_BT_MAP_BUTTONS));
 
-  const int topOffset = metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight + metrics.verticalSpacing;
-  const int contentHeight = pageHeight - topOffset - metrics.buttonHintsHeight - metrics.verticalSpacing;
+  const int subHeaderTop = safe.y + metrics.topPadding + metrics.headerHeight;
+  const int topOffset = subHeaderTop + metrics.tabBarHeight + metrics.verticalSpacing;
+  const int contentHeight = safe.y + safe.height - topOffset - metrics.verticalSpacing;
 
   if (step == Step::WaitForKey) {
-    GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
-                      tr(STR_BT_PRESS_MAP_KEY));
+    GUI.drawSubHeader(renderer, Rect{safe.x, subHeaderTop, pageWidth, metrics.tabBarHeight}, tr(STR_BT_PRESS_MAP_KEY));
     // Show the current mappings so the user sees progress.
     int row = 0;
     for (const auto& e : SETTINGS.bleKeyMap) {
@@ -147,15 +147,14 @@ void BleButtonMapActivity::render(RenderLock&&) {
       }
       char line[64];
       snprintf(line, sizeof(line), "%s  ->  %s", keyName, fnName);
-      GUI.drawHelpText(renderer, Rect{0, topOffset + row * 22, pageWidth, 20}, line);
+      GUI.drawHelpText(renderer, Rect{safe.x, topOffset + row * 22, pageWidth, 20}, line);
       row++;
     }
   } else {
     char captured[24];
     bleinput::describeKey(capturedKind, capturedValue, captured, sizeof(captured));
-    GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
-                      captured);
-    simplelist::draw(renderer, Rect{0, topOffset, pageWidth, contentHeight}, kFunctionCount, functionIndex,
+    GUI.drawSubHeader(renderer, Rect{safe.x, subHeaderTop, pageWidth, metrics.tabBarHeight}, captured);
+    simplelist::draw(renderer, Rect{safe.x, topOffset, pageWidth, contentHeight}, kFunctionCount, functionIndex,
                      [this](int i) { return std::string(I18N.get(kFunctions[i].label)); });
   }
 

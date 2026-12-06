@@ -772,13 +772,9 @@ void SleepActivity::onEnter() {
     // output-level inversion first so the retained content keeps its visible
     // polarity after the display driver returns to normal.
     if (frameWasInverted) renderer.invertScreen();
-    if (APP_STATE.lastSleepFromReader) {
-      ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
-    }
+    ScreenOrientation::apply(renderer);
     drawSleepPopupPreservingFrame(renderer);
-    if (APP_STATE.lastSleepFromReader) {
-      renderer.setOrientation(GfxRenderer::Orientation::Portrait);
-    }
+    renderer.setOrientation(ScreenOrientation::forImage(false));
     releaseSdFontCachesForDecode(renderer);
     if (sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT) {
       return renderCoverSleepScreen();
@@ -786,14 +782,11 @@ void SleepActivity::onEnter() {
     return renderTransparentCustomSleepScreen();
   }
 
-  // Show popup with reader orientation only when going to sleep from reader
-  if (APP_STATE.lastSleepFromReader) {
-    ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
-    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
-    renderer.setOrientation(GfxRenderer::Orientation::Portrait);
-  } else {
-    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
-  }
+  // The popup uses the screen orientation; sleep images lay out in portrait,
+  // upside down when the screen orientation is Portrait 180°.
+  ScreenOrientation::apply(renderer);
+  GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
+  renderer.setOrientation(ScreenOrientation::forImage(false));
 
   // Sleeping while the dashboard is on screen keeps the dashboard visible,
   // whatever the configured sleep screen mode. The cache is already fresh from
@@ -861,9 +854,10 @@ void SleepActivity::renderDashboardSleepScreen(bool autoUpdate) const {
       // switching the renderer orientation for the draw; drawBitmap and the
       // logical dims inside renderBitmapSleepScreen follow it.
       const bool landscape = bitmap.getWidth() > bitmap.getHeight();
-      if (landscape) renderer.setOrientation(GfxRenderer::Orientation::LandscapeCounterClockwise);
+      const GfxRenderer::Orientation previous = renderer.getOrientation();
+      renderer.setOrientation(ScreenOrientation::forImage(landscape));
       renderBitmapSleepScreen(bitmap);
-      if (landscape) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+      renderer.setOrientation(previous);
       return;
     }
   }
@@ -894,12 +888,16 @@ void SleepActivity::renderTasksSleepScreen() const {
     const int fontId = taskrender::resolveFontId(renderer);
     if (taskrender::needsRender(file, listId, fontId, hideDone)) {
       LOG_DBG("SLP", "Task pages stale, re-rendering %s", listId.c_str());
+      // The pages lay out in the screen orientation, like the Tasks screen does.
+      const GfxRenderer::Orientation previous = renderer.getOrientation();
+      ScreenOrientation::apply(renderer);
       if (taskrender::renderToBmps(renderer, file, listId, fontId, hideDone) == 0) {
         // Glyph caches left by earlier screens can hold the heap that
         // decompressing the task font needs; free them and try once more.
         if (auto* fcm = renderer.getFontCacheManager()) fcm->clearCache();
         taskrender::renderToBmps(renderer, file, listId, fontId, hideDone);
       }
+      renderer.setOrientation(previous);
     }
   }
 
@@ -910,9 +908,10 @@ void SleepActivity::renderTasksSleepScreen() const {
     if (bitmap.parseHeaders() == BmpReaderError::Ok) {
       LOG_DBG("SLP", "Rendering tasks sleep screen");
       const bool landscape = bitmap.getWidth() > bitmap.getHeight();
-      if (landscape) renderer.setOrientation(GfxRenderer::Orientation::LandscapeCounterClockwise);
+      const GfxRenderer::Orientation previous = renderer.getOrientation();
+      renderer.setOrientation(ScreenOrientation::forImage(landscape));
       renderBitmapSleepScreen(bitmap);
-      if (landscape) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+      renderer.setOrientation(previous);
       return;
     }
   }

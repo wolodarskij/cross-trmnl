@@ -93,7 +93,9 @@ only one compiled in the selector disappears and that source is used.
 ### Rendering
 - **Landscape images** (e.g. TRMNL's 800×480) render full-screen by switching
   the display orientation for the draw — rotate the device to read them.
-  Portrait images (480×800) render as-is.
+  Portrait images (480×800) render in Portrait. When the screen orientation is
+  Portrait 180° or Landscape CW, images of that aspect use it
+  (`ScreenOrientation::forImage()`).
 - **4-level grayscale BMPs** display with the panel's two-pass grayscale
   render in the Dashboard viewer as well (upstream only did this on the sleep
   screen). Images whose palettes sit on the native gray levels
@@ -178,6 +180,18 @@ only one compiled in the selector disappears and that source is used.
   this work). The BLE typing path is UTF-8-aware throughout.
 - Note: upstream `SCOPE.md` explicitly excludes notepads/typed notes — this
   feature is deliberately fork-local and not intended for an upstream PR.
+
+### Screen orientation for every screen (fork-local)
+- The reader setting `orientation` (label **Screen Orientation**) now turns
+  every screen: Home, all menus, the text editor, the tasks and the other
+  screens. See `docs/screen-orientation.md`.
+- Home menu row **Screen Orientation** with a popup of the four orientations;
+  shortcut Right + Side Down (next) and Left + Side Up (previous) on Home.
+- Screens lay out in `UITheme::getScreenSafeArea()`, so the button hints at the
+  physical buttons never cover content. The list Home hides the cover row in
+  landscape.
+- **Orient Front Buttons** is on by default; a one-time migration turns it on
+  in existing settings files.
 
 ### Task lists (fork-local)
 - Home-menu viewer for Markdown checklists in `/tasks`: pick a list, and Confirm
@@ -264,6 +278,9 @@ New files:
 | `src/activities/tasks/TaskListBrowserActivity.{h,cpp}` | `/tasks` list picker, per-list options, sleep-screen list choice |
 | `src/activities/tasks/TasksActivity.{h,cpp}` | the list view: mark state, hand off to the editor at the selected task |
 | `src/components/icons/tasks.h`, `taskStateIcons.h` | menu icon + the three state glyphs (`scripts/gen_task_icons.py`) |
+| `src/util/ScreenOrientation.h` | apply, save and cycle the screen orientation; orientation for full-screen images |
+| `src/components/icons/rotate.h` | Home menu icon of the Screen Orientation row |
+| `docs/screen-orientation.md` | screen orientation design |
 | `FEATURES.md` | this document |
 
 Modified files (all changes small and localized):
@@ -282,6 +299,9 @@ Modified files (all changes small and localized):
 | `src/CrossPointState.h` | `sleepingFromDashboard` flag (not persisted); `dashboardScreenId` (persisted) |
 | `src/main.cpp` | set the flag in `enterDeepSleep()` |
 | `src/SdCardFontSystem.{h,cpp}` | `ensureExtraSize()` for fonts rendered at a non-reader size |
+| `src/components/UITheme.{h,cpp}`, most `src/activities/**` screens | layout in the safe area for every orientation (`getSafeInsets()`, `getHeaderRect()`) |
+| `lib/GfxRenderer/GfxRenderer.h`, themes | `setDrawOrientation()`: button hints draw in Portrait without a change of `getOrientation()` |
+| `src/CrossPointSettings.{h,cpp}`, `src/MappedInputManager.cpp` | Orient Front Buttons on by default, one-time migration |
 
 ## Companion projects
 

@@ -189,8 +189,8 @@ void StatusBarSettingsActivity::buildScreen(UiScreen& screen) {
   const int statusBarHeight = UITheme::getInstance().getStatusBarHeight();
   const auto previewFooter =
       static_cast<int16_t>(statusBarHeight + verticalPreviewTextPadding + metrics.verticalSpacing);
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight + previewFooter), 0});
+  screen.setContentMarginFromScreen(
+      UITheme::getInstance().getSafeInsets(renderer, metrics.topPadding + metrics.headerHeight, previewFooter));
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   // rowItems_'s labels/actionValue were set once in onEnter(); only the live
@@ -222,12 +222,9 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
 
   renderer.clearScreen();
 
-  auto metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the list renders through the app; the preview stays raw.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CUSTOMISE_STATUS_BAR));
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), tr(STR_CUSTOMISE_STATUS_BAR));
 
   renderUi();
 
@@ -242,11 +239,13 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
   }
 
   // Anchor the preview as a footer directly above the button hints.
-  GUI.drawStatusBar(renderer, 75, 8, 32, title, metrics.buttonHintsHeight, 0, false);
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int bottomInset = renderer.getScreenHeight() - (safe.y + safe.height);
+  GUI.drawStatusBar(renderer, 75, 8, 32, title, bottomInset, 0, false);
 
   renderer.drawCenteredText(UI_10_FONT_ID,
-                            renderer.getScreenHeight() - UITheme::getInstance().getStatusBarHeight() -
-                                metrics.buttonHintsHeight - verticalPreviewTextPadding,
+                            renderer.getScreenHeight() - UITheme::getInstance().getStatusBarHeight() - bottomInset -
+                                verticalPreviewTextPadding,
                             tr(STR_PREVIEW));
 
   renderer.displayBuffer();

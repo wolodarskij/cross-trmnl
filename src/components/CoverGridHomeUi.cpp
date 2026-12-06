@@ -155,11 +155,13 @@ void CoverGridHomeUi::draw(UiScreen& screen) {
 }
 
 void CoverGridHomeUi::drawHeaderBand() {
-  // The stock full-width band at the theme's topPadding, exactly like every
-  // pushed screen's header: the battery/clock hold one position across the
-  // whole UI, and the grid is widened to meet them (see the hInset above).
+  // The stock header band, exactly like every pushed screen's header: the
+  // battery/clock hold one position across the whole UI, and the grid is
+  // widened to meet them (see the hInset above).
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.batteryBarHeight}, nullptr);
+  Rect band = UITheme::getInstance().getHeaderRect(renderer, true);
+  band.height = metrics.batteryBarHeight;
+  GUI.drawHeader(renderer, band, nullptr);
 }
 
 void CoverGridHomeUi::drawEmpty(UiScreen& screen) {

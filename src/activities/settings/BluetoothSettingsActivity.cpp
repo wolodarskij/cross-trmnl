@@ -131,21 +131,21 @@ void BluetoothSettingsActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int pageWidth = safe.width;
+  const int subHeaderTop = safe.y + metrics.topPadding + metrics.headerHeight;
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_BT_KEYBOARD));
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true), tr(STR_BT_KEYBOARD));
 
   // Sub-header: the linked remote, or the picker's own title in the Layout view.
   const char* status = view == View::Layout   ? tr(STR_BT_KEYBOARD_LAYOUT)
                        : BleHid.isConnected() ? BleHid.connectedName()
                                               : tr(STR_BT_NOT_CONNECTED);
-  GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
-                    status);
+  GUI.drawSubHeader(renderer, Rect{safe.x, subHeaderTop, pageWidth, metrics.tabBarHeight}, status);
 
-  const int topOffset = metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight + metrics.verticalSpacing;
-  const int contentHeight = pageHeight - topOffset - metrics.buttonHintsHeight - metrics.verticalSpacing;
-  const Rect listRect{0, topOffset, pageWidth, contentHeight};
+  const int topOffset = subHeaderTop + metrics.tabBarHeight + metrics.verticalSpacing;
+  const int contentHeight = safe.y + safe.height - topOffset - metrics.verticalSpacing;
+  const Rect listRect{safe.x, topOffset, pageWidth, contentHeight};
 
   if (view == View::Menu) {
     simplelist::draw(

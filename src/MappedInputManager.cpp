@@ -176,8 +176,9 @@ MappedInputManager::Button MappedInputManager::mapScreenDirection(const Button b
       return button;
   }
 
+  // Touch boards do not offer the setting; their directions always follow, as in isNavDirectionSwapped().
   const uint8_t orientation =
-      SETTINGS.frontButtonFollowOrientation ? static_cast<uint8_t>(renderer.getOrientation()) : 0;
+      (gpio.hasTouch() || SETTINGS.frontButtonFollowOrientation) ? static_cast<uint8_t>(renderer.getOrientation()) : 0;
   return directions[orientation][direction];
 }
 

@@ -219,9 +219,8 @@ void OpdsBookBrowserActivity::buildPaginationBar(UiScreen& screen) {
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   const fui::Rect band = screen.takeBottom(static_cast<int16_t>(metrics.tabBarHeight));
-  // Full-width band with a top rule, matching the tab chrome elsewhere.
-  const fui::Rect frameRect = screen.frame().screen();
-  const fui::Rect barRect{frameRect.x, band.y, frameRect.width, band.height};
+  // Content-wide band with a top rule, matching the tab chrome elsewhere.
+  const fui::Rect barRect = band;
   screen.target().fill(fui::Rect{barRect.x, barRect.y, barRect.width, 1}, fui::Paint::solid(fui::Color::Black));
 
   const auto side = static_cast<int16_t>(metrics.contentSidePadding);

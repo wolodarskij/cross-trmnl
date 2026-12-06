@@ -77,7 +77,7 @@ Alternatively, while reading a book, press the **Confirm** button to open the re
 The Control Center is available on all touch devices. Devices with a frontlight also show light controls. The X4 Pro has adjustable brightness and warmth; the Paper Mono has adjustable brightness only.
 
 * **Open the panel:** Swipe down from the top edge of the screen, from almost any screen (Home, Browse Files, Reading Mode, etc.). You can also tap the status bar on Home, Browse Files, or Settings. On devices with a frontlight, drag the brightness slider (and the warmth slider, where available) to adjust the light live, or tap the sun icon to turn it on or off.
-* **Quick controls:** The panel has one row of icons: moon for night mode, circular arrows to refresh the screen, an underlined **T** to cycle reading direction, and the Settings Controls pointer to toggle reader touch controls. On builds with Bluetooth support, a fifth button enables or disables the Bluetooth page turner. Its crossed-out icon means disabled. The **T** rotates with the selected direction. A filled toggle means enabled; an outlined toggle means disabled. Refresh and direction always have outlines. Turning reader touch controls off leaves the panel usable. Bluetooth reconnection follows the normal rules after you close the panel; enabling it does not pair a new remote.
+* **Quick controls:** The panel has one row of icons: moon for night mode, circular arrows to refresh the screen, an underlined **T** to cycle the screen orientation, and the Settings Controls pointer to toggle reader touch controls. On builds with Bluetooth support, a fifth button enables or disables the Bluetooth page turner. Its crossed-out icon means disabled. The **T** rotates with the selected direction. A filled toggle means enabled; an outlined toggle means disabled. Refresh and direction always have outlines. Outside Reading Mode, the screen turns when you close the panel. Turning reader touch controls off leaves the panel usable. Bluetooth reconnection follows the normal rules after you close the panel; enabling it does not pair a new remote.
 * **Quick toggle:** On devices with a frontlight, set **Settings → Controls → Power button → Double click** to **Frontlight** (the default on X4 Pro and EEGO A4), then double-click the **Power** button to turn the frontlight on or off instantly, without opening the panel.
 
 > [!NOTE]
@@ -112,6 +112,13 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 The Home screen is the main entry point to the firmware. From here you can navigate to **[Reading Mode](#4-reading-mode)** with the most recently read book, **[Browse Files](#33-browse-files-screen)**, the **[Library](#34-library-screen)**, **[File Transfer](#35-file-transfer-screen)**, or **[Settings](#36-settings)**.
 
 When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
+
+The menu row `Screen Orientation: <current value>` opens a list of the four orientations (list themes; the Cover Grid theme has no such row). The choice applies at once to every screen. You can also press two buttons together on the Home screen:
+
+* **Right** and **Side Down**: next orientation (Portrait → Landscape CW → Portrait 180° → Landscape CCW).
+* **Left** and **Side Up**: previous orientation.
+
+In landscape, the list themes show the Home menu without the book covers. **Back** still opens the last book. The Cover Grid theme keeps its own landscape layout.
 
 ### 3.2 Reading Mode
 
@@ -293,12 +300,14 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 
 - **Hyphenation**: Whether to hyphenate text in Reading Mode; options are "ON" or "OFF". Korean text wraps only at spaces when "OFF"; when "ON", a Korean word may also wrap at the end of a line between syllables or where it meets digits, Latin letters, or brackets (no hyphen is drawn).
 
-- **Reading Orientation**: Set the screen orientation for reading EPUB files:
+- **Screen Orientation**: Set the orientation of every screen: Reading Mode, Home, the menus and the other screens. The Home screen row **Screen Orientation** changes the same setting:
   
   - "Portrait" (default) - Standard portrait orientation
   - "Landscape CW" - Landscape, rotated clockwise
-  - "Inverted" - Portrait, upside down
+  - "Portrait 180°" - Portrait, upside down
   - "Landscape CCW" - Landscape, rotated counter-clockwise
+
+  The button hints stay at the physical buttons. Sleep images, dashboard images and XTC books keep the orientation of their image: a portrait image shows in Portrait, or in Portrait 180° when that is the screen orientation. A landscape image shows in Landscape CCW, or in Landscape CW when that is the screen orientation.
 
 - **Extra Paragraph Spacing**: Set how to handle paragraph breaks:
   
@@ -327,7 +336,7 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
 - **Layout (reader only)**: Swap the order of the up and down side buttons from "Prev/Next" (default) to "Next/Prev". You can also disable them entirely. This change is only in effect when reading.
 
-- **Orient Front Buttons**: Make front-button directions follow the reading orientation. Available on devices without touch.
+- **Orient Front Buttons**: Make front-button directions follow the screen orientation. Available on devices without touch; on touch devices the directions always follow. On by default. The first start after an update to this version turns it on once; a later change stays.
 - **Orient Side Buttons**: Available on all supported devices with side page buttons, including touch and button-only devices. Reverse the reader's selected **Layout (reader only)** in both landscape modes when enabled. Normal portrait always keeps the selected layout, and upside-down portrait always reverses it, whether this option is on or off. Layouts that give both buttons the same action, or disable them, are unchanged. This option is off by default, including when upgrading from a version without it. Existing saved choices are preserved.
 
 - **Page turn long press**: Set the action for a long press of a page-turn button.
@@ -336,7 +345,7 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
   - "Off" (default) - No special long-press action.
   - "Chapter Skip" - In EPUBs, hold Next to open the next chapter or Previous to return to the chapter start. At the chapter start, hold Previous to open the previous chapter.
-  - "Orientation Change" - Hold a page-turn button to rotate the reading orientation.
+  - "Orientation Change" - Hold a page-turn button to rotate the screen orientation.
 
 - **Menu long press**: Selects the function bound to holding the menu button (Confirm) while reading an EPUB. **Cycles through the available functions** each time the setting is selected — additional functions may be added in future releases, so this is not a binary on/off toggle. A short press of Confirm always opens the reader menu as normal:
   - "Bookmark" (default) - Hold Confirm (~0.4 second) to drop a bookmark at the current page.
@@ -733,7 +742,7 @@ Available options include:
 - **Bluetooth Page Turner** – Toggle Bluetooth for the saved remote. This entry appears after pairing a remote in **Settings → Connectivity → Bluetooth Page Turner** and disappears if that selected remote is forgotten.
 - **Create Clipping** – Select a range of text on the current page and save it as a highlighted clipping.
 - **View Clippings** – Open this book's saved clippings *(shown after the first clipping is saved)*.
-- **Reading Orientation** – Cycle through screen orientations without leaving the reader.
+- **Screen Orientation** – Cycle through screen orientations without leaving the reader. The new orientation also applies to Home and the menus.
 - **Auto Turn (Pages Per Minute)** – Cycle through automatic page turn speed options for hands-free reading.
 - **Go to %** – Jump to a specific position in the book by percentage.
 - **Take screenshot** – Save a screenshot of the current page to the `screenshots/` folder.

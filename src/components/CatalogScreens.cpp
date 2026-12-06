@@ -24,11 +24,12 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
   // Same battery/clock band as every GUI.drawHeader screen; the header
   // heights are unified across themes, so the buttons derive from the band.
   GUI.applyHeaderStatus(renderer, header);
-  const auto frameRect = screen.frame().screen();
-  const fui::Rect band = BaseTheme::headerBand(renderer,
-                                               fui::Rect{frameRect.x, static_cast<int16_t>(metrics.topPadding),
-                                                         frameRect.width, static_cast<int16_t>(metrics.headerHeight)},
-                                               header);
+  const Rect headerRect = UITheme::getInstance().getHeaderRect(renderer, true);
+  const fui::Rect band =
+      BaseTheme::headerBand(renderer,
+                            fui::Rect{static_cast<int16_t>(headerRect.x), static_cast<int16_t>(headerRect.y),
+                                      static_cast<int16_t>(headerRect.width), static_cast<int16_t>(headerRect.height)},
+                            header);
   // Back button on touch boards, as on every GUI.drawHeader screen: the rect
   // goes to HeaderBackTapTarget, which MappedInputManager folds into
   // Button::Back, so each page's own Back handling applies (leaving a list,
@@ -59,9 +60,8 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
   header.sidePadding = theme.headerSidePadding;
   header.minTouchSize = theme.minTouchSize;
   fui::header(screen.frame(), band, header);
-  screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing), 0,
-                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+  screen.setContentMarginFromScreen(UITheme::getInstance().getSafeInsets(
+      renderer, metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing));
 }
 
 void catalogCenteredBlock(UiAppHost::UiScreen& screen, const std::initializer_list<CatalogLine> lines) {

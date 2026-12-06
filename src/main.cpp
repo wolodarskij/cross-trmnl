@@ -63,6 +63,7 @@
 #include "sync/SyncEngine.h"
 #include "util/ButtonNavigator.h"
 #include "util/PluginEvents.h"
+#include "util/ScreenOrientation.h"
 #include "util/ScreenshotUtil.h"
 #if CROSSPOINT_FEATURE_TASKS
 #include "tasks/TaskFile.h"
@@ -792,6 +793,7 @@ void setup() {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
+  ScreenOrientation::apply(renderer);
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
   timezones::applyToClock();

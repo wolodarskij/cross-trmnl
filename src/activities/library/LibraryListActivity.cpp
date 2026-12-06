@@ -991,12 +991,13 @@ void LibraryListActivity::buildHeader(UiScreen& screen) {
     // Vertical placement comes from applyHeaderStatus: buttons center on the
     // unified band.
   }
-  const auto frameRect = screen.frame().screen();
   // Header and tabs share a screen-relative boundary, independent of bezel insets.
-  const fui::Rect band = BaseTheme::headerBand(renderer,
-                                               fui::Rect{frameRect.x, static_cast<int16_t>(metrics.topPadding),
-                                                         frameRect.width, static_cast<int16_t>(metrics.headerHeight)},
-                                               header);
+  const Rect headerRect = UITheme::getInstance().getHeaderRect(renderer, true);
+  const fui::Rect band =
+      BaseTheme::headerBand(renderer,
+                            fui::Rect{static_cast<int16_t>(headerRect.x), static_cast<int16_t>(headerRect.y),
+                                      static_cast<int16_t>(headerRect.width), static_cast<int16_t>(headerRect.height)},
+                            header);
   fui::header(screen.frame(), band, header);
 }
 
@@ -1006,12 +1007,9 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
   // it.
   constexpr int READOUT_GAP = 4;  // the list's fold sits just above the readout's line box
   const int16_t readoutReserved = static_cast<int16_t>(renderer.getLineHeight(SMALL_FONT_ID) + READOUT_GAP);
-  const Rect area = UITheme::getContentArea(renderer);
-  const auto bottomInset = static_cast<int16_t>(renderer.getScreenHeight() - area.y - area.height);
   buildHeader(screen);
   screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                  static_cast<int16_t>(bottomInset + metrics.buttonHintsHeight + readoutReserved), 0});
+      UITheme::getInstance().getSafeInsets(renderer, metrics.topPadding + metrics.headerHeight, readoutReserved));
 
   if (!degraded) buildTabBar(screen);
   if (bookRowCount() == 0) {
@@ -1042,13 +1040,12 @@ void LibraryListActivity::drawPositionReadout() const {
   char buf[32];
   const char* positionFormat = groupsCollapsed ? tr(STR_LIBRARY_GROUP_POSITION) : tr(STR_LIBRARY_POSITION);
   snprintf(buf, sizeof(buf), positionFormat, selectedEntry() + 1, count);
-  const auto& metrics = UITheme::getInstance().getMetrics();
   const int width = renderer.getTextWidth(SMALL_FONT_ID, buf);
-  // Bottom-right of the viewable area, clear of the bezel and rounded corner.
-  const Rect area = UITheme::getContentArea(renderer);
+  // Bottom-right of the safe area, clear of the bezel, the rounded corner and the button hints.
+  const Rect area = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const int right = std::max(renderer.getScreenWidth() - area.x - area.width, bottomCornerClearance());
   const int x = renderer.getScreenWidth() - right - width - SIDE_PADDING;
-  const int y = area.y + area.height - metrics.buttonHintsHeight - renderer.getLineHeight(SMALL_FONT_ID);
+  const int y = area.y + area.height - renderer.getLineHeight(SMALL_FONT_ID);
   renderer.drawText(SMALL_FONT_ID, x, y, buf, true);
 }
 
@@ -1070,11 +1067,10 @@ void LibraryListActivity::drawHoldHelp() const {
     help = tr(STR_LIBRARY_HOLD_GROUPS);
   if (!help) return;
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
   const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-  const Rect area = UITheme::getContentArea(renderer);
+  const Rect area = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const int left = std::max(area.x, bottomCornerClearance());
-  const int y = area.y + area.height - metrics.buttonHintsHeight - lineHeight;
+  const int y = area.y + area.height - lineHeight;
   GUI.drawHelpText(renderer,
                    Rect{left + SIDE_PADDING, y, renderer.getScreenWidth() / 2 - left - SIDE_PADDING, lineHeight}, help);
 }

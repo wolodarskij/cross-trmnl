@@ -33,10 +33,10 @@ class ScriptRunActivity final : public Activity {
   // and abort cannot drift apart in what they report.
   std::vector<std::string> memoryReportLines() const;
   // Draws those lines over an already-composed screen, top-aligned on its own
-  // cleared strip, and returns the height consumed (0 when there is nothing to
-  // report). The strip is needed because on success the script's own artwork is
-  // still on screen underneath.
-  int drawMemoryReport(int w) const;
+  // cleared strip at the top of the safe area, and returns the y below it (the
+  // safe-area top when there is nothing to report). The strip is needed because
+  // on success the script's own artwork is still on screen underneath.
+  int drawMemoryReport() const;
 
   std::string path_;
   std::string scriptName_;

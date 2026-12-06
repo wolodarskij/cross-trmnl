@@ -499,12 +499,13 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
   // Text and cursor hit-testing live in the same bezel-safe content box the
   // field underline (drawTextField) and keyboard use; deriving the margin from
   // getScreenWidth() instead offset taps from the glyphs by content.x on
-  // inset panels (EEGO A4).
-  const Rect content = UITheme::getContentArea(renderer);
+  // inset panels (EEGO A4). The safe area also clears the button hints.
+  const Rect content = UITheme::getInstance().getScreenSafeArea(renderer, true);
 
   const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
-  const int inputStartY = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing +
-                          metrics.verticalSpacing * 4 + metrics.keyboardVerticalOffset;
+  const int inputStartY = UITheme::getInstance().getScreenSafeArea(renderer, true).y + metrics.topPadding +
+                          metrics.headerHeight + metrics.verticalSpacing + metrics.verticalSpacing * 4 +
+                          metrics.keyboardVerticalOffset;
 
   int availableWidth = content.width;
   if (gpio.deviceIsX3()) {
@@ -577,13 +578,14 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
 
 fui::Rect KeyboardEntryActivity::keyboardRect() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect content = UITheme::getContentArea(renderer);  // clear the bezel on rounded panels
+  // Clear the bezel on rounded panels and the button hints in every orientation.
+  const Rect content = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const int pageHeight = renderer.getScreenHeight();
   const int rows = currentLayout().rowCount;
   const bool hasTouch = mappedInput.hasTouch();
   const int height = keyboardKeysHeight(metrics, rows, hasTouch);
   const int hintGap = hasTouch ? metrics.verticalSpacing - metrics.keyboardVerticalOffset : BUTTON_KEYBOARD_HINT_GAP;
-  const int y = pageHeight - metrics.buttonHintsHeight - height - hintGap;
+  const int y = (hasTouch ? pageHeight : content.y + content.height) - height - hintGap;
   return fui::Rect{static_cast<int16_t>(content.x), static_cast<int16_t>(y), static_cast<int16_t>(content.width),
                    static_cast<int16_t>(hasTouch ? pageHeight - y : height)};
 }
@@ -865,14 +867,15 @@ void KeyboardEntryActivity::loop() {
 void KeyboardEntryActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto pageWidth = renderer.getScreenWidth();
-  const Rect content = UITheme::getContentArea(renderer);  // bezel-safe content bounds
+  // Bezel-safe content bounds, clear of the button hints.
+  const Rect content = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title.c_str());
+  const Rect headerRect = UITheme::getInstance().getHeaderRect(renderer, true);
+  GUI.drawHeader(renderer, headerRect, title.c_str());
 
   const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
-  const int inputStartY = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing +
+  const int inputStartY = content.y + metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing +
                           metrics.verticalSpacing * 4 + metrics.keyboardVerticalOffset;
   int inputHeight = 0;
 
@@ -1149,8 +1152,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   if (urlPanel) props.uniformKeyWidth = false;  // Shortcut rows stretch independently.
   if (!mappedInput.hasTouch()) props.background = fui::Paint::none();
   frame.target().fill(kbRect, props.background);
-  const int bottomEdge =
-      mappedInput.hasTouch() ? renderer.getScreenHeight() : renderer.getScreenHeight() - metrics.buttonHintsHeight;
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+  const int bottomEdge = mappedInput.hasTouch() ? renderer.getScreenHeight() : safe.y + safe.height;
   props.bottomHitOverflow = static_cast<int16_t>(std::max(0, bottomEdge - keysRect.bottom()));
   fui::keyboard(frame, keysRect, props);
   interactions.publish();

@@ -69,22 +69,24 @@ std::vector<std::string> ScriptRunActivity::memoryReportLines() const {
   return {line1, line2};
 }
 
-int ScriptRunActivity::drawMemoryReport(int w) const {
+int ScriptRunActivity::drawMemoryReport() const {
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
   const auto lines = memoryReportLines();
-  if (lines.empty()) return 0;
+  if (lines.empty()) return safe.y;
 
   const int lh = renderer.getLineHeight(SMALL_FONT_ID) + 2;
   const int height = lh * static_cast<int>(lines.size()) + 10;
+  const int right = safe.x + safe.width;
   // A successful script still owns the screen underneath, so the strip has to
   // be cleared before writing into it or the figures land on top of artwork.
-  renderer.fillRect(0, 0, w, height, false);
-  renderer.drawLine(0, height - 1, w, height - 1);
-  int y = 4;
+  renderer.fillRect(safe.x, safe.y, safe.width, height, false);
+  renderer.drawLine(safe.x, safe.y + height - 1, right, safe.y + height - 1);
+  int y = safe.y + 4;
   for (const auto& line : lines) {
-    renderer.drawText(SMALL_FONT_ID, 8, y, line.c_str());
+    renderer.drawText(SMALL_FONT_ID, safe.x + 8, y, line.c_str());
     y += lh;
   }
-  return height;
+  return safe.y + height;
 }
 
 void ScriptRunActivity::loop() {
@@ -108,7 +110,6 @@ void ScriptRunActivity::loop() {
 }
 
 void ScriptRunActivity::render(RenderLock&&) {
-  const int w = renderer.getScreenWidth();
   const int h = renderer.getScreenHeight();
 
   if (state_ == RUNNING) {
@@ -126,7 +127,7 @@ void ScriptRunActivity::render(RenderLock&&) {
 
   if (ok_) {
     // Success: keep whatever the script drew, just overlay the exit hint.
-    drawMemoryReport(w);
+    drawMemoryReport();
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     return;
@@ -135,17 +136,20 @@ void ScriptRunActivity::render(RenderLock&&) {
   renderer.clearScreen();
   // Reported on every end-of-run path, not just success: the run that ran out
   // of memory is the one whose figures matter most.
-  const int memH = drawMemoryReport(w);
+  const int memBottom = drawMemoryReport();
   if (aborted_) {
     renderer.drawCenteredText(UI_12_FONT_ID, h / 2 - 8, tr(STR_SCRIPT_STOPPED), true, EpdFontFamily::BOLD);
   } else {
     const auto& metrics = UITheme::getInstance().getMetrics();
-    GUI.drawHeader(renderer, Rect{0, memH + metrics.topPadding, w, metrics.headerHeight}, tr(STR_SCRIPT_ERROR));
-    const auto lines = renderer.wrappedText(SMALL_FONT_ID, error_.c_str(), w - 24, 12);
-    int y = memH + metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true);
+    Rect headerRect = UITheme::getInstance().getHeaderRect(renderer, true);
+    headerRect.y += memBottom - safe.y;
+    GUI.drawHeader(renderer, headerRect, tr(STR_SCRIPT_ERROR));
+    const auto lines = renderer.wrappedText(SMALL_FONT_ID, error_.c_str(), safe.width - 24, 12);
+    int y = memBottom + metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
     const int lh = renderer.getLineHeight(SMALL_FONT_ID) + 2;
     for (const auto& line : lines) {
-      renderer.drawText(SMALL_FONT_ID, 12, y, line.c_str());
+      renderer.drawText(SMALL_FONT_ID, safe.x + 12, y, line.c_str());
       y += lh;
     }
   }

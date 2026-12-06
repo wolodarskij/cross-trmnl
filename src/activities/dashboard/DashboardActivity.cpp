@@ -17,6 +17,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/DashboardImage.h"
+#include "util/ScreenOrientation.h"
 
 bool DashboardActivity::usingX4() const { return DashboardImage::activeSource() == DashboardImage::Source::X4; }
 
@@ -252,10 +253,12 @@ void DashboardActivity::renderImage(const std::string& path) {
     return;
   }
 
-  // Landscape images (e.g. TRMNL's 800x480) render full-screen by switching
-  // the renderer orientation for the draw; logical dims follow it.
+  // The image aspect decides the orientation of the draw: landscape images
+  // (e.g. TRMNL's 800x480) render full-screen in landscape, portrait images
+  // in portrait. Only the drawing transform changes, so input mapping keeps
+  // the screen orientation during the refresh.
   const bool landscape = bitmap.getWidth() > bitmap.getHeight();
-  if (landscape) renderer.setOrientation(GfxRenderer::Orientation::LandscapeCounterClockwise);
+  renderer.setDrawOrientation(ScreenOrientation::forImage(landscape));
   const auto viewW = renderer.getScreenWidth();
   const auto viewH = renderer.getScreenHeight();
 
@@ -305,7 +308,7 @@ void DashboardActivity::renderImage(const std::string& path) {
     if (footer[0] != '\0') renderer.drawCenteredText(SMALL_FONT_ID, viewH - 14, footer);
 
     renderer.displayBuffer(HalDisplay::FULL_REFRESH);
-    if (landscape) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+    renderer.setDrawOrientation(renderer.getOrientation());
     return;
   }
 
@@ -327,5 +330,5 @@ void DashboardActivity::renderImage(const std::string& path) {
 
   renderer.displayGrayBuffer();
   renderer.setRenderMode(GfxRenderer::BW);
-  if (landscape) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  renderer.setDrawOrientation(renderer.getOrientation());
 }
