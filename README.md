@@ -43,8 +43,8 @@ CrossPoint README, preserved verbatim).
   script, memory is capped, and errors are caught. See
   [docs/SCRIPTING.md](./docs/SCRIPTING.md).
 - **Bluetooth keyboards & page-turner remotes** — upstream's Bluetooth page
-  turner pairs the remote and turns pages in the reader (Settings →
-  Connectivity → Bluetooth Page Turner). Its **Bluetooth Keyboard** option
+  turner turns pages in the reader (Settings → Connectivity → Bluetooth →
+  Page Turner). The **Keyboard** part of the same Bluetooth menu
   keeps the remote or keyboard working on every other screen: navigate every
   menu and type into every text field from a real keyboard, in the keyboard's
   own layout (15 built in: US, UK, German, French, Spanish, Italian,
@@ -144,11 +144,11 @@ you will see.
 
 ### Bluetooth keyboard / remote
 
-1. Settings → Connectivity → **Bluetooth Page Turner** → turn it on →
-   **Scan for Remotes** and select your device. **Paired Remotes** lists the
-   saved remotes. In a book the page turner turns pages; **Map Buttons** on
-   that screen maps the remote's buttons for the reader.
-2. Open **Bluetooth Keyboard** on the same screen and turn it on. Outside the
+1. Settings → Connectivity → **Bluetooth** → turn on **Bluetooth** →
+   **Scan for Devices** and select your device. **Paired Devices** lists the
+   saved devices. In a book the page turner turns pages; **Page Turner** →
+   **Map Buttons** maps the remote's buttons for the reader.
+2. Open **Keyboard** in the Bluetooth menu and turn on **Bluetooth Keyboard**. Outside the
    reader, arrows/Enter/Escape navigate menus, PageUp/PageDown turn pages, and
    typing goes into whatever text field is open (WiFi passwords, search,
    settings, the text editor). **Map Buttons** there maps remote buttons to

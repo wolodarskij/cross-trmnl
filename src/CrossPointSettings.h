@@ -338,8 +338,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontButtonLeft = FRONT_HW_LEFT;
   uint8_t frontButtonRight = FRONT_HW_RIGHT;
   // --- Bluetooth (BLE HID keyboard / page-turner) ---
-  // The Bluetooth keyboard switch (BluetoothSettingsActivity). It takes effect only while the page
-  // turner (ble.enabled) is on; see bleinput::keyboardWanted().
+  // The Bluetooth keyboard switch (BluetoothSettingsActivity). It takes effect only while the
+  // Bluetooth switch (ble.enabled) is on; see bleinput::keyboardWanted().
   uint8_t bluetoothEnabled = 0;
   // Remote-button mapping table: each slot binds a decoded BLE key identity to a
   // logical MappedInputManager::Button. Fixed-capacity POD (no heap), persisted

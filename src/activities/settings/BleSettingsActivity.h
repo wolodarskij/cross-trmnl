@@ -10,7 +10,8 @@
 
 class MappedInputManager;
 
-// Bluetooth page turner: switch it on, scan, pair a remote, forget one, and map page/chapter buttons.
+// Bluetooth menu: the Bluetooth switch, scan, pair and forget a device, the page turner (map
+// page/chapter buttons) and the keyboard (BluetoothSettingsActivity).
 // The radio and the remote belong to lib/BlePageTurner; this screen only asks it.
 class BleSettingsActivity final : public UiListActivity {
  public:
@@ -27,7 +28,7 @@ class BleSettingsActivity final : public UiListActivity {
   void activateIndex(int index) override;
   const char* headerTitle() const override;
 
-  enum class View { Menu, Scan, Paired, Mapping };
+  enum class View { Menu, PageTurner, Scan, Paired, Mapping };
   View view = View::Menu;
   void onBackButton() override;
   void showView(View target);

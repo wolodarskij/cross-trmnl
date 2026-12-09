@@ -23,7 +23,7 @@ class MappedInputManager;
 namespace bleinput {
 
 // The Bluetooth keyboard is wanted on the screens the page turner does not serve:
-// the page turner switch (SETTINGS.ble.enabled, the radio's master switch) and
+// the Bluetooth switch (SETTINGS.ble.enabled, the radio's master switch) and
 // the keyboard switch (SETTINGS.bluetoothEnabled) are on, and Wi-Fi is off. The
 // radio itself belongs to lib/BlePageTurner (bleturner::Where::Keyboard).
 bool keyboardWanted();

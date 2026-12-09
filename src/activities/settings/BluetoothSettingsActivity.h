@@ -7,10 +7,10 @@
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
 
-// Bluetooth keyboard settings, opened from the Bluetooth Page Turner screen. Two views:
+// Bluetooth keyboard settings, opened from the Bluetooth menu (BleSettingsActivity). Two views:
 //   Menu   - keyboard on/off, map remote buttons, keyboard layout, hide on-screen keyboard.
 //   Layout - keyboard layout picker (see BleKeyboardLayouts.h).
-// The remote is paired on the page turner screen; lib/BlePageTurner owns the radio.
+// The keyboard is paired in the Bluetooth menu; lib/BlePageTurner owns the radio.
 class BluetoothSettingsActivity final : public Activity {
  public:
   explicit BluetoothSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)

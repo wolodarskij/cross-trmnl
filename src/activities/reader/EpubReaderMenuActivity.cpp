@@ -84,7 +84,7 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
     items.push_back({MenuAction::FRONTLIGHT, StrId::STR_FRONTLIGHT});
   }
   if (bleturner::status().compiledIn && SETTINGS.ble.peerAddr[0] != '\0') {
-    items.push_back({MenuAction::BLUETOOTH, StrId::STR_BT_PAGE_TURNER});
+    items.push_back({MenuAction::BLUETOOTH, StrId::STR_BLUETOOTH});
   }
   if (SETTINGS.dictionaryName[0] != '\0') {
     items.push_back({MenuAction::DICTIONARY, StrId::STR_LOOKUP});

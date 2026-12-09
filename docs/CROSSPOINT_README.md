@@ -32,7 +32,7 @@ Check [our Devices page](https://crosspointreader.com/devices) for the full list
 
 - **Tilt page turn (X3 and Sticky)**.
 
-- **Bluetooth page turners**: pair a remote under Settings → Connectivity → Bluetooth Page Turner. Map short and long presses to page turns, chapter navigation, the reader menu, or clipping selection.
+- **Bluetooth page turners**: pair a remote under Settings → Connectivity → Bluetooth → Scan for Devices, and map its buttons under Page Turner. Map short and long presses to page turns, chapter navigation, the reader menu, or clipping selection.
 
 - **USB Drive mode (X4Pro)**: access the SD card as USB mass storage.
 

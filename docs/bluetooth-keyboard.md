@@ -1,39 +1,39 @@
-# Bluetooth keyboard on the page turner radio
+# Bluetooth keyboard
 
-This fork adds a Bluetooth keyboard to upstream's Bluetooth page turner. The
-page turner (`lib/BlePageTurner`) owns the radio. The keyboard functions use the
-same radio and the same paired remote.
+This fork adds a Bluetooth keyboard beside upstream's Bluetooth page turner.
+`lib/BlePageTurner` owns the radio. The keyboard and the page turner use the
+same radio and the same paired device.
 
 ## Settings
 
-- **Settings → Connectivity → Bluetooth Page Turner** (`BleSettingsActivity`):
-  the master switch (`SETTINGS.ble.enabled`), scan, pair, forget and the reader
-  button map of upstream.
-- **Bluetooth Keyboard** row on that screen (enabled only when the page turner
-  is on) opens `BluetoothSettingsActivity`:
-  - **Bluetooth Keyboard**: the keyboard switch (`SETTINGS.bluetoothEnabled`).
-  - These rows show only while the keyboard switch is on:
-    - **Map Buttons**: `BleButtonMapActivity`, the menu button map
-      (`SETTINGS.bleKeyMap`).
-    - **Keyboard layout**: `SETTINGS.bleKeyboardLayout`
-      (`src/BleKeyboardLayouts.cpp`).
-    - **Hide on-screen keyboard**: `SETTINGS.bleHideOnScreenKeyboard`.
+**Settings → Connectivity → Bluetooth** opens the Bluetooth menu
+(`BleSettingsActivity`). [bluetooth-menu.md](./bluetooth-menu.md) lists its rows
+and views. The keyboard part is the **Keyboard** row; it opens
+`BluetoothSettingsActivity`:
 
-Pair the keyboard or the remote on the page turner screen. The keyboard uses the
-chosen remote (`SETTINGS.ble.peerAddr`). A device that was paired on the fork's
-earlier Bluetooth screen is not the chosen remote: turn on the page turner and
-pair it again on the page turner screen.
+- **Bluetooth Keyboard**: the keyboard switch (`SETTINGS.bluetoothEnabled`).
+- These rows show only while the keyboard switch is on:
+  - **Map Buttons**: `BleButtonMapActivity`, the menu button map
+    (`SETTINGS.bleKeyMap`).
+  - **Keyboard layout**: `SETTINGS.bleKeyboardLayout`
+    (`src/BleKeyboardLayouts.cpp`).
+  - **Hide on-screen keyboard**: `SETTINGS.bleHideOnScreenKeyboard`.
+
+Pair the keyboard or the remote with **Scan for Devices** in the Bluetooth menu.
+The keyboard uses the chosen device (`SETTINGS.ble.peerAddr`). A device that was
+paired on the fork's earlier Bluetooth screen is not the chosen device: turn on
+Bluetooth and pair it again.
 
 ## Where the radio runs
 
-`bleinput::keyboardWanted()` (`src/BleInput.cpp`) is true when the page turner
+`bleinput::keyboardWanted()` (`src/BleInput.cpp`) is true when the Bluetooth
 switch and the keyboard switch are on and Wi-Fi is off. `loop()` in
 `src/main.cpp` sets the scene for `bleturner::tick()`:
 
 | Screen | `bleturner::Where` | Keys go to |
 | --- | --- | --- |
 | A book or its menus (`isRemoteReaderContext()`) | `Reader` | the page turner (`SETTINGS.ble` button tables) |
-| The page turner screen (`readsBluetoothRemote()`) | `Elsewhere` | the page turner screen (pairing, page-key learning) |
+| The Bluetooth menu (`readsBluetoothRemote()`) | `Elsewhere` | the Bluetooth menu (pairing, page-key learning) |
 | A screen with no book open, keyboard wanted | `Keyboard` | `MappedInputManager::pollBle()` |
 | A screen over an open book, keyboard wanted, radio running | `Keyboard` | `MappedInputManager::pollBle()` |
 | Every other screen | `Home` or `Elsewhere` | nobody (`pollBle()` discards them) |

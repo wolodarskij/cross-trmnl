@@ -16,7 +16,7 @@
 namespace fui = freeink::ui;
 
 namespace {
-enum class MenuAction : int16_t { Enable, Scan, Paired, Mapping, Keyboard };
+enum class MenuAction : int16_t { Enable, Scan, Paired, PageTurner, Keyboard, Mapping };
 constexpr bleturner::Action MAP_ACTIONS[] = {bleturner::Action::NextPage,    bleturner::Action::PrevPage,
                                              bleturner::Action::NextChapter, bleturner::Action::PrevChapter,
                                              bleturner::Action::Confirm,     bleturner::Action::Back,
@@ -67,6 +67,8 @@ void BleSettingsActivity::loop() {
 const char* BleSettingsActivity::headerTitle() const {
   switch (view) {
     case View::Menu:
+      return tr(STR_BLUETOOTH);
+    case View::PageTurner:
       return tr(STR_BT_PAGE_TURNER);
     case View::Scan:
       return tr(STR_BT_SCAN);
@@ -75,7 +77,7 @@ const char* BleSettingsActivity::headerTitle() const {
     case View::Mapping:
       return tr(STR_BT_MAP_BUTTONS);
   }
-  return tr(STR_BT_PAGE_TURNER);
+  return tr(STR_BLUETOOTH);
 }
 
 void BleSettingsActivity::showView(const View target) {
@@ -103,7 +105,7 @@ void BleSettingsActivity::onBackButton() {
     return;
   }
   if (view == View::Scan) bleturner::scan(0);
-  showView(View::Menu);
+  showView(view == View::Mapping ? View::PageTurner : View::Menu);
 }
 
 uint32_t BleSettingsActivity::signature() const {
@@ -155,15 +157,20 @@ void BleSettingsActivity::refresh() {
   };
   switch (view) {
     case View::Menu: {
-      auto& enable = add(tr(STR_BT_PAGE_TURNER), static_cast<int16_t>(MenuAction::Enable));
+      // The radio switch and the bonds serve both the page turner and the keyboard.
+      auto& enable = add(tr(STR_BLUETOOTH), static_cast<int16_t>(MenuAction::Enable));
       enable.subtitle = status.c_str();
       enable.toggle = true;
       enable.toggleChecked = SETTINGS.ble.enabled != 0;
       add(tr(STR_BT_SCAN), static_cast<int16_t>(MenuAction::Scan), st.running);
       add(tr(STR_BT_PAIRED_REMOTES), static_cast<int16_t>(MenuAction::Paired), st.running);
+      add(tr(STR_BT_PAGE_TURNER), static_cast<int16_t>(MenuAction::PageTurner), SETTINGS.ble.enabled != 0);
+      add(tr(STR_KEYBOARD), static_cast<int16_t>(MenuAction::Keyboard), SETTINGS.ble.enabled != 0);
+      break;
+    }
+    case View::PageTurner: {
       auto& mapping = add(tr(STR_BT_MAP_BUTTONS), static_cast<int16_t>(MenuAction::Mapping), st.connected);
       if (!st.connected) mapping.subtitle = tr(STR_BT_CONNECT_REMOTE);
-      add(tr(STR_BT_KEYBOARD), static_cast<int16_t>(MenuAction::Keyboard), SETTINGS.ble.enabled != 0);
       break;
     }
     case View::Scan:
@@ -214,6 +221,7 @@ void BleSettingsActivity::activateIndex(const int index) {
   const int16_t code = rows[index].actionValue;
   switch (view) {
     case View::Menu:
+    case View::PageTurner:
       switch (static_cast<MenuAction>(code)) {
         case MenuAction::Enable:
           SETTINGS.ble.enabled = SETTINGS.ble.enabled ? 0 : 1;
@@ -223,6 +231,16 @@ void BleSettingsActivity::activateIndex(const int index) {
             bleturner::switchOff();
           SETTINGS.saveToFile();
           break;
+        case MenuAction::PageTurner:
+          showView(View::PageTurner);
+          return;
+        case MenuAction::Keyboard:
+          startActivityForResult(std::make_unique<BluetoothSettingsActivity>(renderer, mappedInput),
+                                 [this](const ActivityResult&) {
+                                   refresh();
+                                   requestUpdate();
+                                 });
+          return;
         case MenuAction::Scan:
           bleturner::scan(SCAN_MS);
           showView(View::Scan);
@@ -232,13 +250,6 @@ void BleSettingsActivity::activateIndex(const int index) {
           return;
         case MenuAction::Mapping:
           showView(View::Mapping);
-          return;
-        case MenuAction::Keyboard:
-          startActivityForResult(std::make_unique<BluetoothSettingsActivity>(renderer, mappedInput),
-                                 [this](const ActivityResult&) {
-                                   refresh();
-                                   requestUpdate();
-                                 });
           return;
       }
       break;
